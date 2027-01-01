@@ -21,13 +21,16 @@ pub struct CurseForgeExport {
 }
 
 pub fn needs_files(entry: &TargetEntry) -> bool {
-    let Some(downloads) = entry.plain_downloads() else {
+    let Some(downloads) = entry.downloads_if_only_downloads() else {
         return true;
     };
 
     downloads.iter().enumerate().any(|(index, download)| {
         let installed_at = entry.directory.join(&download.path);
-        let is_on_curseforge = matches!(entry.addon_of(index), Some(AddonSource::CurseForge(_)));
+        let is_on_curseforge = matches!(
+            entry.addon_of_output_file(index),
+            Some(AddonSource::CurseForge(_))
+        );
 
         !is_on_curseforge || !is_in_a_launcher_folder(&installed_at)
     })

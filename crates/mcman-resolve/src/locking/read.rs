@@ -9,7 +9,7 @@ use mcman_model::{
     target::ResolvedTarget,
 };
 
-use crate::{locking::key::LockKey, outputs::PackageOutput, placement::Placement};
+use crate::{entry_converter::EntryConverter, locking::key::LockKey, outputs::PackageOutput};
 
 #[derive(Clone, Copy)]
 pub struct LockedLines<'a> {
@@ -26,7 +26,7 @@ impl<'a> LockedLines<'a> {
             return Some(written.clone());
         }
 
-        Some(self.entry(written, platforms)?.platform(written))
+        Some(self.entry(written, platforms)?.to_platform(written.kind))
     }
 
     pub fn addon(&self, addon: &Addon, platforms: &[Platform]) -> Option<Entry> {
@@ -45,7 +45,6 @@ impl<'a> LockedLines<'a> {
         has_the_pack.then_some(entry)
     }
 
-    /// What the lockfile has of a package: nothing of its local inputs.
     pub fn package(&self, package: &Package, platforms: &[Platform]) -> Option<Entry> {
         let entry = self.entry(package, platforms)?;
         let inputs: BTreeMap<String, Entry> = package
@@ -60,7 +59,9 @@ impl<'a> LockedLines<'a> {
             .collect();
         let found = PackageOutput::of(package, platforms, &inputs);
         let output = entry.output.iter().cloned();
-        let output = output.map(|file| found.filled(file)).collect();
+        let output = output
+            .map(|file| found.completed_from_inputs(file))
+            .collect();
 
         Some(Entry {
             input: inputs,
@@ -69,8 +70,7 @@ impl<'a> LockedLines<'a> {
         })
     }
 
-    /// The locked answer to an input, from the package's own entry if it has one.
-    pub fn input(
+    pub fn package_input(
         &self,
         package_key: &str,
         input: &AddonSource,
@@ -98,24 +98,26 @@ impl<'a> LockedLines<'a> {
         let platforms: Vec<Platform> = written
             .filter_map(|platform| self.platform(platform, &minecraft))
             .collect();
-        let placement = Placement {
+        let converter = EntryConverter {
             platforms: &platforms,
             side: flat.target.kind.side(),
         };
         let uses = scope.addons().filter_map(|(addon, folder)| {
             let locked = self.addon(&addon.value, &platforms)?;
 
-            Some(placement.used(&addon.value, folder, locked))
+            Some(converter.target_entry_of_use(&addon.value, folder, locked))
         });
         let includes = scope.includes.iter().filter_map(|include| {
             let locked = self.include(&include.value, &platforms)?;
 
-            placement.included(&include.value, locked).ok()
+            converter
+                .target_entries_of_include(&include.value, locked)
+                .ok()
         });
         let packages = scope.packages().filter_map(|(package, folder)| {
             let locked = self.package(&package.value, &platforms)?;
 
-            Some(placement.packaged(&package.value, folder, locked))
+            Some(converter.target_entry_of_package(&package.value, folder, locked))
         });
         let entries = uses.chain(includes.flatten()).chain(packages).collect();
 

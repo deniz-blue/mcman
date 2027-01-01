@@ -29,7 +29,6 @@ pub enum IdentifiedFile {
         version: String,
     },
     CurseForge {
-        /// Unknown without an API key. The numbers are in the lockfile either way.
         project: Option<Box<CurseForgeMod>>,
         project_id: u64,
         file: u64,
@@ -44,11 +43,11 @@ pub struct IdentifiedFiles {
 impl<'a> AddonDownload<'a> {
     pub fn all_in(target: &'a ResolvedTarget) -> impl Iterator<Item = AddonDownload<'a>> {
         target.entries_on(Side::Both).flat_map(|entry| {
-            let outputs = entry.contents.output.iter().enumerate();
+            let outputs = entry.resolved.output.iter().enumerate();
 
             outputs.filter_map(|(index, file)| {
                 Some(Self {
-                    addon: entry.addon_of(index)?,
+                    addon: entry.addon_of_output_file(index)?,
                     download: file.download()?,
                 })
             })

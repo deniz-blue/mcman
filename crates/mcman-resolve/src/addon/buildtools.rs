@@ -68,7 +68,7 @@ impl ResolveAddon for BuildToolsAddon {
         asked_about
     }
 
-    fn build(&self, _entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
+    fn needed_build(&self, _entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
         let (Some(build), Some(version)) = (&self.build, &self.version) else {
             return Ok(None);
         };

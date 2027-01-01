@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::AddonSource,
-    target::{ContentsHash, DeclaredAs, TargetEntry},
+    target::{DeclaredAs, PackageCacheKey, TargetEntry},
 };
 use mcman_output::{TaskHandle, TaskReporter};
 use miette::{miette, Result};
@@ -24,21 +24,21 @@ pub mod object_file;
 mod workspace;
 
 use crate::package_cache::object_file::ObjectFile;
-use crate::package_cache::{fetch::Sources, workspace::build_in_workspace};
+use crate::package_cache::{fetch::EntryFetch, workspace::build_in_workspace};
 
-pub struct CachedPackages(HashMap<ContentsHash, Vec<ObjectFile>>);
+pub struct CachedPackages(HashMap<PackageCacheKey, Vec<ObjectFile>>);
 
 impl CachedPackages {
     pub fn files_of(&self, entry: &TargetEntry) -> Result<&[ObjectFile]> {
         self.0
-            .get(&entry.contents_hash())
+            .get(&entry.package_cache_key())
             .map(Vec::as_slice)
             .ok_or_else(|| miette!("`{}` is missing from the package cache", entry.label))
     }
 
     pub fn find_file(&self, entry: &TargetEntry, path: &RelativePath) -> Option<&ObjectFile> {
         self.0
-            .get(&entry.contents_hash())?
+            .get(&entry.package_cache_key())?
             .iter()
             .find(|file| file.path == *path)
     }
@@ -96,10 +96,14 @@ impl TargetPackages<'_> {
         CachedPackages(cached)
     }
 
-    fn users_of(&self, hash: &ContentsHash) -> Vec<&str> {
+    fn users_of(&self, hash: &PackageCacheKey) -> Vec<&str> {
         self.targets
             .iter()
-            .filter(|(_, entries)| entries.iter().any(|entry| entry.contents_hash() == *hash))
+            .filter(|(_, entries)| {
+                entries
+                    .iter()
+                    .any(|entry| entry.package_cache_key() == *hash)
+            })
             .map(|(target, _)| *target)
             .collect()
     }
@@ -123,11 +127,11 @@ pub async fn packages_in_store(
 
 fn unique_entries<'a>(
     entries: impl Iterator<Item = &'a TargetEntry>,
-) -> Vec<(ContentsHash, &'a TargetEntry)> {
+) -> Vec<(PackageCacheKey, &'a TargetEntry)> {
     let mut seen = HashSet::new();
 
     entries
-        .map(|entry| (entry.contents_hash(), entry))
+        .map(|entry| (entry.package_cache_key(), entry))
         .filter(|(hash, _)| seen.insert(hash.clone()))
         .collect()
 }
@@ -139,7 +143,7 @@ pub async fn cache_package(
     parent: &TaskHandle,
     note: Option<String>,
 ) -> Result<Vec<ObjectFile>> {
-    let hash = entry.contents_hash();
+    let hash = entry.package_cache_key();
     if let Some(files) = cached_files(ctx, &hash).await? {
         return Ok(files);
     }
@@ -156,14 +160,14 @@ pub async fn cache_package(
     let objects = if build.is_some() || checks_out(entry) {
         build_in_workspace(ctx, manifest, entry, build, row()).await?
     } else {
-        let sources = Sources {
+        let fetch = EntryFetch {
             ctx,
             manifest,
             entry,
             parent,
         };
 
-        sources.outputs(row).await?
+        fetch.outputs(row).await?
     };
 
     ctx.store.packages().write_record(&hash.0, &objects).await?;
@@ -172,8 +176,8 @@ pub async fn cache_package(
 }
 
 fn build_of(entry: &TargetEntry) -> Result<Option<AddonBuild>> {
-    Ok(match (&entry.declared_as, &entry.contents.addon) {
-        (DeclaredAs::Use, Some(addon)) => addon.build(&entry.contents)?,
+    Ok(match (&entry.declared_as, &entry.resolved.addon) {
+        (DeclaredAs::Use, Some(addon)) => addon.needed_build(&entry.resolved)?,
         (DeclaredAs::Package(_), _) => entry.build().map(|steps| AddonBuild {
             steps: steps.clone(),
             launcher_profile: None,
@@ -183,14 +187,14 @@ fn build_of(entry: &TargetEntry) -> Result<Option<AddonBuild>> {
 }
 
 fn checks_out(entry: &TargetEntry) -> bool {
-    let inputs = entry.contents.input.values();
+    let inputs = entry.resolved.input.values();
 
     inputs
-        .chain([&entry.contents])
+        .chain([&entry.resolved])
         .any(|held| matches!(held.addon, Some(AddonSource::Git(_))))
 }
 
-async fn cached_files(ctx: &AppContext, hash: &ContentsHash) -> Result<Option<Vec<ObjectFile>>> {
+async fn cached_files(ctx: &AppContext, hash: &PackageCacheKey) -> Result<Option<Vec<ObjectFile>>> {
     let Some(objects) = ctx
         .store
         .packages()

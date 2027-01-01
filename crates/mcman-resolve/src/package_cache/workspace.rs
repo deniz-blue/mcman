@@ -24,7 +24,7 @@ use crate::{
             log::BuildLog,
             run_build,
         },
-        fetch::Sources,
+        fetch::EntryFetch,
         object_file::ObjectFile,
     },
 };
@@ -52,7 +52,7 @@ impl BuildError {
 struct Workspace<'a> {
     folder: &'a Path,
     log: BuildLog,
-    sources: Sources<'a>,
+    fetch: EntryFetch<'a>,
 }
 
 pub async fn build_in_workspace(
@@ -63,11 +63,11 @@ pub async fn build_in_workspace(
     task: TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
     let folder = ctx.store.tmp()?;
-    let log_path = ctx.store.packages().log_path(&entry.contents_hash().0);
+    let log_path = ctx.store.packages().log_path(&entry.package_cache_key().0);
     let mut workspace = Workspace {
         folder: folder.path(),
         log: BuildLog::new(log_path),
-        sources: Sources {
+        fetch: EntryFetch {
             ctx,
             manifest,
             entry,
@@ -94,12 +94,12 @@ pub async fn build_in_workspace(
 
 impl Workspace<'_> {
     async fn fetch_inputs(&mut self) -> Result<()> {
-        let entry = self.sources.entry;
-        match (&entry.declared_as, &entry.contents.addon) {
-            (DeclaredAs::Use, Some(AddonSource::Git(_))) => self.fetch(&entry.contents).await,
+        let entry = self.fetch.entry;
+        match (&entry.declared_as, &entry.resolved.addon) {
+            (DeclaredAs::Use, Some(AddonSource::Git(_))) => self.fetch_input(&entry.resolved).await,
             (DeclaredAs::Use | DeclaredAs::Package(_), _) => {
-                for input in entry.contents.input.values() {
-                    self.fetch(input).await?;
+                for input in entry.resolved.input.values() {
+                    self.fetch_input(input).await?;
                 }
 
                 Ok(())
@@ -108,7 +108,7 @@ impl Workspace<'_> {
         }
     }
 
-    async fn fetch(&mut self, input: &Entry) -> Result<()> {
+    async fn fetch_input(&mut self, input: &Entry) -> Result<()> {
         if let Some(AddonSource::Git(addon)) = &input.addon {
             let Some(commit) = &addon.rev else {
                 bail!("`{}` has no commit locked", addon.url);
@@ -119,9 +119,9 @@ impl Workspace<'_> {
                 folder: &addon.path,
             };
 
-            return fetch_git(checkout, self.folder, &mut self.log, self.sources.parent)
+            return fetch_git(checkout, self.folder, &mut self.log, self.fetch.parent)
                 .await
-                .map_err(|source| BuildError::of(&self.sources.entry.label, source).into());
+                .map_err(|source| BuildError::of(&self.fetch.entry.label, source).into());
         }
 
         for file in &input.output {
@@ -132,9 +132,9 @@ impl Workspace<'_> {
     }
 
     async fn write(&self, addon: Option<&AddonSource>, file: &File) -> Result<()> {
-        let stored = self.sources.of_addon(addon, file).await?;
+        let stored = self.fetch.file_of_addon(addon, file).await?;
         let destination = self.folder.join(&file.path);
-        let objects = self.sources.ctx.store.objects();
+        let objects = self.fetch.ctx.store.objects();
         objects.copy(&stored.object.key, &destination).await?;
 
         if stored.executable {
@@ -153,13 +153,13 @@ async fn store_outputs(
 ) -> Result<Vec<ObjectFile>> {
     let mut files = Vec::new();
     let input_logs: Vec<String> = entry
-        .contents
+        .resolved
         .input_downloads()
         .filter_map(|download| Some(format!("{}.log", download.path.file_name()?)))
         .collect();
     let input_logs: Vec<&str> = input_logs.iter().map(String::as_str).collect();
 
-    for file in &entry.contents.output {
+    for file in &entry.resolved.output {
         let source = workspace.join(file.source());
         let Some(metadata) = metadata_if_exists(&source).await? else {
             bail!("`{}` left no `{}` behind", entry.label, file.source());

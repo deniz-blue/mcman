@@ -8,7 +8,7 @@ use mcman_io::{
 use mcman_model::{
     addons::{download::DownloadAddon, modrinth::ModrinthAddon},
     lockfile::File,
-    target::ContentsHash,
+    target::PackageCacheKey,
 };
 use mcman_output::{Amount, Outcome, TaskHandle};
 use mcman_store::{ObjectKey, Store, StoreError, StoredObject};
@@ -185,6 +185,6 @@ pub async fn record_stored_object(
         .await
 }
 
-fn package_id(download: &DownloadAddon) -> ContentsHash {
-    ContentsHash::of_files(&[File::from(download)])
+fn package_id(download: &DownloadAddon) -> PackageCacheKey {
+    PackageCacheKey::of_files(&[File::from(download)])
 }

@@ -11,7 +11,7 @@ use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 pub fn needs_files(entry: &TargetEntry) -> bool {
-    match entry.plain_downloads() {
+    match entry.downloads_if_only_downloads() {
         Some(downloads) => downloads
             .iter()
             .any(|download| index_fields(download).is_none()),

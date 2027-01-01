@@ -117,7 +117,7 @@ impl TargetFile {
             contents,
         };
 
-        if let Some(downloads) = entry.plain_downloads() {
+        if let Some(downloads) = entry.downloads_if_only_downloads() {
             return Ok(downloads
                 .into_iter()
                 .enumerate()
@@ -128,7 +128,7 @@ impl TargetFile {
                         download,
                     };
 
-                    placed(&path, contents, entry.addon_of(index))
+                    placed(&path, contents, entry.addon_of_output_file(index))
                 })
                 .collect());
         }
@@ -138,7 +138,7 @@ impl TargetFile {
             .iter()
             .map(|file| {
                 let listed = entry
-                    .contents
+                    .resolved
                     .output
                     .iter()
                     .find(|listed| listed.path == file.path);

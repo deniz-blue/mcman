@@ -7,10 +7,10 @@ use mcman_model::{
 };
 
 use crate::{
+    entry_converter::EntryConverter,
     error::ResolveError,
     jobs::{EntryResults, Failures, LockedOrPending},
     locking::LockKey,
-    placement::Placement,
     reuse::EntryName,
     targets::plan::{Planned, PlannedTarget, ResolvedEntries},
 };
@@ -25,36 +25,36 @@ pub(super) struct TargetLockBuilder<'a> {
 impl TargetLockBuilder<'_> {
     pub fn build(mut self, target: &FlatTarget, planned: PlannedTarget<'_>) -> ResolvedTarget {
         let platforms = planned.platforms;
-        let placement = Placement {
+        let converter = EntryConverter {
             platforms: &platforms,
             side: target.target.kind.side(),
         };
         self.lock_platforms(target, &platforms);
-        let resolved = self.resolved_entries;
+        let results = self.resolved_entries;
         let mut entries = Vec::new();
 
         for planned in planned.uses {
             let addon = &planned.declared.value;
-            let Some(contents) = self.answer(planned.lock, planned.held, &resolved.uses) else {
+            let Some(resolved) = self.answer(planned.lock, planned.held, &results.uses) else {
                 continue;
             };
             if addon.source.is_pinned_by_lockfile() {
-                let stored = placement.stored_use(addon, &contents);
-                self.lockfile.add(planned.key, stored);
+                let entry = converter.lockfile_entry_of_use(addon, &resolved);
+                self.lockfile.add(planned.key, entry);
             }
-            entries.push(placement.used(addon, &planned.directory, contents));
+            entries.push(converter.target_entry_of_use(addon, &planned.directory, resolved));
         }
         for planned in planned.includes {
-            entries.extend(self.included(&placement, planned));
+            entries.extend(self.lock_include(&converter, planned));
         }
         for planned in planned.packages {
             let package = &planned.declared.value;
-            let Some(contents) = self.answer(planned.lock, planned.held, &resolved.packages) else {
+            let Some(resolved) = self.answer(planned.lock, planned.held, &results.packages) else {
                 continue;
             };
-            let stored = placement.stored_package(package, &contents);
-            self.lockfile.add(planned.key, stored);
-            entries.push(placement.packaged(package, &planned.directory, contents));
+            let entry = converter.lockfile_entry_of_package(package, &resolved);
+            self.lockfile.add(planned.key, entry);
+            entries.push(converter.target_entry_of_package(package, &planned.directory, resolved));
         }
 
         ResolvedTarget {
@@ -74,26 +74,26 @@ impl TargetLockBuilder<'_> {
         for written in written.filter(|platform| platform.needs_lookup()) {
             if let Some(answer) = Platform::of_kind(platforms, written.kind) {
                 let key = written.lock_key(platforms);
-                self.lockfile.add(key, Entry::of_platform(answer));
+                self.lockfile.add(key, Entry::from(answer));
             }
         }
     }
 
-    fn included(
+    fn lock_include(
         &mut self,
-        placement: &Placement<'_>,
+        converter: &EntryConverter<'_>,
         planned: Planned<'_, Include>,
     ) -> Vec<TargetEntry> {
         let include = &planned.declared.value;
         let results = &self.resolved_entries.includes;
-        let Some(contents) = self.answer(planned.lock, planned.held, results) else {
+        let Some(resolved) = self.answer(planned.lock, planned.held, results) else {
             return Vec::new();
         };
 
-        match placement.included(include, &contents) {
+        match converter.target_entries_of_include(include, &resolved) {
             Ok(entries) => {
-                let stored = placement.stored_include(include, &contents);
-                self.lockfile.add(planned.key, stored);
+                let entry = converter.lockfile_entry_of_include(include, &resolved);
+                self.lockfile.add(planned.key, entry);
                 entries
             }
             Err(source) => {

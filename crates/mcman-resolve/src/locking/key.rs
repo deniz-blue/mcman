@@ -59,7 +59,6 @@ impl LockKey for AddonSource {
     }
 }
 
-/// The whole pack is locked, so what is excluded from it is not part of its key.
 impl LockKey for Include {
     fn line_node(&self) -> KdlNode {
         let whole = IncludedPack {
@@ -102,8 +101,15 @@ impl LockKey for Package {
         let mut asked_about: Vec<Platform> = Vec::new();
         for input in &self.inputs {
             for platform in input.value.asked_about(platforms) {
-                if !asked_about.iter().any(|held| held.kind == platform.kind) {
-                    asked_about.push(platform);
+                match asked_about
+                    .iter_mut()
+                    .find(|held| held.kind == platform.kind)
+                {
+                    Some(held) => {
+                        held.version = held.version.take().or(platform.version);
+                        held.build = held.build.take().or(platform.build);
+                    }
+                    None => asked_about.push(platform),
                 }
             }
         }

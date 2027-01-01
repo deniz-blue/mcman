@@ -27,8 +27,6 @@ pub enum DeclaredAs {
     Package(Package),
 }
 
-/// A manifest entry's share of a target. `contents` is what the lockfile keeps for it, with
-/// what the lockfile leaves out filled in again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TargetEntry {
     pub declared_as: DeclaredAs,
@@ -36,11 +34,11 @@ pub struct TargetEntry {
     pub directory: RelativePath,
     pub meta: AddonMeta,
     pub minecraft: Option<String>,
-    pub contents: Entry,
+    pub resolved: Entry,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ContentsHash(pub blake3::Hash);
+pub struct PackageCacheKey(pub blake3::Hash);
 
 #[derive(Serialize)]
 struct Hashed<'a> {
@@ -77,45 +75,43 @@ impl TargetEntry {
     }
 
     pub fn reads_local_files(&self) -> bool {
-        let inputs = self.contents.input.values();
+        let inputs = self.resolved.input.values();
 
         inputs
-            .chain([&self.contents])
+            .chain([&self.resolved])
             .filter_map(|entry| entry.addon.as_ref())
             .any(|addon| !addon.is_pinned_by_lockfile())
     }
 
-    /// The first file of a `use` stands for the addon itself.
-    pub fn addon_of(&self, output: usize) -> Option<&AddonSource> {
-        let listed = self.contents.output.get(output)?.addon.as_ref();
+    pub fn addon_of_output_file(&self, index: usize) -> Option<&AddonSource> {
+        let listed = self.resolved.output.get(index)?.addon.as_ref();
 
-        listed.or(self.contents.addon.as_ref().filter(|_| output == 0))
+        listed.or(self.resolved.addon.as_ref().filter(|_| index == 0))
     }
 
-    /// The downloads that are the whole of the entry, if it is nothing else.
-    pub fn plain_downloads(&self) -> Option<Vec<DownloadAddon>> {
+    pub fn downloads_if_only_downloads(&self) -> Option<Vec<DownloadAddon>> {
         if self.build().is_some() || self.reads_local_files() {
             return None;
         }
 
-        self.contents.output.iter().map(File::download).collect()
+        self.resolved.output.iter().map(File::download).collect()
     }
 
-    pub fn contents_hash(&self) -> ContentsHash {
-        if self.plain_downloads().is_some() {
-            return ContentsHash::of_files(&self.contents.output);
+    pub fn package_cache_key(&self) -> PackageCacheKey {
+        if self.downloads_if_only_downloads().is_some() {
+            return PackageCacheKey::of_files(&self.resolved.output);
         }
 
-        ContentsHash::of(Hashed {
-            addon: self.contents.addon.as_ref(),
-            input: Some(&self.contents.input),
-            output: unlisted(&self.contents.output),
+        PackageCacheKey::of(Hashed {
+            addon: self.resolved.addon.as_ref(),
+            input: Some(&self.resolved.input),
+            output: unlisted(&self.resolved.output),
             build: self.build().map(|build| build.to_named_kdl().to_string()),
         })
     }
 }
 
-impl ContentsHash {
+impl PackageCacheKey {
     pub fn of_files(files: &[File]) -> Self {
         Self::of(Hashed {
             addon: None,

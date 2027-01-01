@@ -170,7 +170,7 @@ impl<'a> ResolvePlan<'a> {
                 let is_asked_again = !reuses || !input.value.is_pinned_by_lockfile();
 
                 (!is_asked_again)
-                    .then(|| self.held.input(&key, &input.value, platforms))
+                    .then(|| self.held.package_input(&key, &input.value, platforms))
                     .flatten()
             });
             let shared = PackageKey {

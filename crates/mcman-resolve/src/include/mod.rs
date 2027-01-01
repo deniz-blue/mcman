@@ -34,15 +34,13 @@ pub mod packweave;
 pub mod packwiz;
 mod used;
 
-/// The whole pack, both sides and everything excluded still in it, with what each exclude
-/// names looked up beside the pack file.
 pub async fn resolve_include(
     context: &ResolveContext<'_>,
     include: &Include,
     held: Option<&Entry>,
 ) -> Result<Entry, ProviderError> {
     let unchanged = match held {
-        Some(held) => !has_changed(context, include, held).await?,
+        Some(held) => !local_pack_has_changed(context, include, held).await?,
         None => false,
     };
     let mut entry = match held.filter(|_| unchanged) {
@@ -147,8 +145,7 @@ async fn read_include(
     })
 }
 
-/// A pack given as a local path is read again once the file differs from what was locked.
-async fn has_changed(
+async fn local_pack_has_changed(
     context: &ResolveContext<'_>,
     include: &Include,
     held: &Entry,
@@ -289,7 +286,6 @@ pub async fn read_pack_details(
     })
 }
 
-/// Where `file` is for the pack file at `pack`.
 pub(crate) fn beside_pack(pack: &str, file: &RelativePath) -> String {
     match pack.rsplit_once('/') {
         Some((folder, _)) if !folder.is_empty() => {

@@ -21,11 +21,11 @@ use mcman_modpack::kind::ModpackKind;
 use mcman_resolve::{
     addon::ResolveContext,
     context::AppContext,
+    entry_converter::EntryConverter,
     fetched_this_run::FetchedThisRun,
     identified::{AddonDownload, IdentifiedFile, IdentifiedFiles},
     include::{read_pack_details, resolve_include},
     package_cache::{cache_package, object_file::ObjectFile},
-    placement::Placement,
 };
 
 mod curseforge;
@@ -65,11 +65,11 @@ impl ManifestFromPack {
             parent,
         };
         let locked = resolve_include(&context, &include, None).await?;
-        let placement = Placement {
+        let converter = EntryConverter {
             platforms: &[],
             side: Side::Both,
         };
-        let entries = placement.included(&include, &locked)?;
+        let entries = converter.target_entries_of_include(&include, &locked)?;
 
         let (downloads, loose_files) = sort_entries(ctx, manifest, &entries, parent).await?;
         let mut directories = directories_of(placed_addons(ctx, &downloads, &platforms).await?);
@@ -109,7 +109,7 @@ async fn sort_entries<'a>(
     let mut loose_files = Vec::new();
 
     for entry in entries {
-        if let Some(files) = entry.plain_downloads() {
+        if let Some(files) = entry.downloads_if_only_downloads() {
             downloads.extend(
                 files
                     .into_iter()
@@ -137,7 +137,7 @@ async fn placed_addons(
     let listed: Vec<AddonDownload> = downloads
         .iter()
         .filter_map(|listed| {
-            let addon = listed.entry.addon_of(0)?;
+            let addon = listed.entry.addon_of_output_file(0)?;
             let is_curseforge = matches!(addon, AddonSource::CurseForge(_));
 
             is_curseforge.then(|| AddonDownload {

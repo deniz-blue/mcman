@@ -133,8 +133,8 @@ impl AddonState {
         entry: &TargetEntry,
         identified: &IdentifiedFiles,
     ) -> Self {
-        let downloads = EntryDownloads::of(&entry.contents);
-        let listed = declared.or_else(|| entry.addon_of(0));
+        let downloads = EntryDownloads::of(&entry.resolved);
+        let listed = declared.or_else(|| entry.addon_of_output_file(0));
         let found = downloads.main.as_ref().and_then(|main| identified.of(main));
         let (identity, source) = identity_of(&downloads, listed, declared);
         let title = entry
@@ -156,7 +156,7 @@ impl AddonState {
             identity,
             aliases: aliases_of(&downloads, &title, found, declared),
             file_names: downloads.file_names,
-            contents: contents_of(&entry.contents),
+            contents: contents_of(&entry.resolved),
             title,
         }
     }
@@ -164,14 +164,14 @@ impl AddonState {
     fn of_entry(entry: &TargetEntry, identified: &IdentifiedFiles) -> Option<Self> {
         match &entry.declared_as {
             DeclaredAs::Use => {
-                let addon = entry.contents.addon.as_ref()?;
+                let addon = entry.resolved.addon.as_ref()?;
 
                 addon
                     .is_pinned_by_lockfile()
                     .then(|| Self::of_downloads(Some(addon), entry, identified))
             }
             DeclaredAs::Include(include) => {
-                if entry.contents.downloads().next().is_some() {
+                if entry.resolved.downloads().next().is_some() {
                     Some(Self::of_downloads(None, entry, identified))
                 } else {
                     matches!(include.kind(), PackFormat::Mrpack | PackFormat::CurseForge)
@@ -197,7 +197,7 @@ impl AddonState {
     fn bundled_with(pack: &str, entry: &TargetEntry) -> Self {
         let pack_name = pack.rsplit('/').next().unwrap_or(pack);
         let title = format!("Files bundled in {pack_name}");
-        let pack_files = entry.contents.input.values().flat_map(|it| &it.output);
+        let pack_files = entry.resolved.input.values().flat_map(|it| &it.output);
 
         Self {
             identity: AddonIdentity::Bundled {

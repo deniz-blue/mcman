@@ -23,8 +23,7 @@ use crate::{
     },
 };
 
-/// Where the files of one entry come from.
-pub(super) struct Sources<'a> {
+pub(super) struct EntryFetch<'a> {
     pub ctx: &'a AppContext,
     pub manifest: &'a Location,
     pub entry: &'a TargetEntry,
@@ -36,14 +35,13 @@ struct Pack {
     file: File,
 }
 
-impl Sources<'_> {
-    /// Every output file of an entry that nothing has to be built for.
+impl EntryFetch<'_> {
     pub async fn outputs(&self, task: impl FnOnce() -> TaskHandle) -> Result<Vec<ObjectFile>> {
-        let output = &self.entry.contents.output;
+        let output = &self.entry.resolved.output;
         if let DeclaredAs::Include(include) = &self.entry.declared_as {
             let is_a_zip = matches!(include.kind(), PackFormat::Mrpack | PackFormat::CurseForge);
             if is_a_zip && output.iter().all(|file| file.url.is_none()) {
-                let pack = self.pack(include)?;
+                let pack = self.pack_of(include)?;
                 let location = self.manifest.join(&pack.location.to_string())?;
                 let checksums = pack.file.checksums.as_ref();
 
@@ -62,7 +60,7 @@ impl Sources<'_> {
     async fn output(&self, file: &File) -> Result<ObjectFile> {
         match &self.entry.declared_as {
             DeclaredAs::Use => {
-                self.of_addon(self.entry.contents.addon.as_ref(), file)
+                self.file_of_addon(self.entry.resolved.addon.as_ref(), file)
                     .await
             }
             DeclaredAs::Package(_) => self.of_inputs(file).await,
@@ -73,8 +71,11 @@ impl Sources<'_> {
         }
     }
 
-    /// `file` of `addon`, which is the entry's own or one of its inputs'.
-    pub async fn of_addon(&self, addon: Option<&AddonSource>, file: &File) -> Result<ObjectFile> {
+    pub async fn file_of_addon(
+        &self,
+        addon: Option<&AddonSource>,
+        file: &File,
+    ) -> Result<ObjectFile> {
         match addon {
             Some(AddonSource::File(addon)) => self.local(addon.from.clone(), file).await,
             Some(AddonSource::Folder(addon)) => {
@@ -92,7 +93,7 @@ impl Sources<'_> {
     }
 
     async fn of_inputs(&self, file: &File) -> Result<ObjectFile> {
-        let found = self.entry.contents.input.values().find_map(|input| {
+        let found = self.entry.resolved.input.values().find_map(|input| {
             let held = input
                 .output
                 .iter()
@@ -107,7 +108,7 @@ impl Sources<'_> {
                 file.source()
             )
         })?;
-        let object = self.of_addon(addon, held).await?;
+        let object = self.file_of_addon(addon, held).await?;
 
         Ok(ObjectFile {
             path: file.path.clone(),
@@ -160,7 +161,7 @@ impl Sources<'_> {
     }
 
     async fn beside(&self, include: &Include, file: &File) -> Result<ObjectFile> {
-        let pack = self.pack(include)?;
+        let pack = self.pack_of(include)?;
         let named = beside_pack(&pack.location.to_string(), file.source());
         let location = self.manifest.join(&named)?;
         let checksums = file.checksums.as_ref();
@@ -172,10 +173,9 @@ impl Sources<'_> {
         })
     }
 
-    /// The pack file is where the include says, or else where its `use` was downloaded from.
-    fn pack(&self, include: &Include) -> Result<Pack> {
+    fn pack_of(&self, include: &Include) -> Result<Pack> {
         let missing = || miette!("`{}` has no pack file locked", self.entry.label);
-        let mut inputs = self.entry.contents.input.values();
+        let mut inputs = self.entry.resolved.input.values();
         let file = inputs
             .find_map(|input| input.output.first())
             .ok_or_else(missing)?

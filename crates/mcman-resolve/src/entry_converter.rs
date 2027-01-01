@@ -10,21 +10,19 @@ use mcman_types::Side;
 
 use crate::{error::ProviderError, include::exclude::Exclusion, locking::LockKey};
 
-/// Turns what is locked for a manifest entry into its share of one target, and back into what
-/// the lockfile keeps.
-pub struct Placement<'a> {
+pub struct EntryConverter<'a> {
     pub platforms: &'a [Platform],
     pub side: Side,
 }
 
-impl Placement<'_> {
-    pub fn used(
+impl EntryConverter<'_> {
+    pub fn target_entry_of_use(
         &self,
         addon: &Addon,
         directory: &RelativePath,
-        mut contents: Entry,
+        mut resolved: Entry,
     ) -> TargetEntry {
-        contents.addon.get_or_insert_with(|| addon.source.clone());
+        resolved.addon.get_or_insert_with(|| addon.source.clone());
 
         TargetEntry {
             declared_as: DeclaredAs::Use,
@@ -32,15 +30,15 @@ impl Placement<'_> {
             directory: directory.clone(),
             meta: addon.meta.clone(),
             minecraft: self.minecraft(),
-            contents,
+            resolved,
         }
     }
 
-    pub fn packaged(
+    pub fn target_entry_of_package(
         &self,
         package: &Package,
         directory: &RelativePath,
-        contents: Entry,
+        resolved: Entry,
     ) -> TargetEntry {
         TargetEntry {
             declared_as: DeclaredAs::Package(package.clone()),
@@ -48,12 +46,11 @@ impl Placement<'_> {
             directory: directory.clone(),
             meta: package.meta.clone(),
             minecraft: self.minecraft(),
-            contents,
+            resolved,
         }
     }
 
-    /// One entry per download of the pack, and one per side for the files taken out of it.
-    pub fn included(
+    pub fn target_entries_of_include(
         &self,
         include: &Include,
         locked: &Entry,
@@ -67,13 +64,12 @@ impl Placement<'_> {
         exclusion.check_each_matched()?;
 
         let downloads = kept.iter().filter(|file| file.url.is_some()).map(|file| {
-            let meta = file.meta.clone().unwrap_or_default();
-            let contents = Entry {
+            let resolved = Entry {
                 output: vec![unmarked(file)],
                 ..Entry::default()
             };
 
-            self.of_pack(include, meta, contents)
+            self.target_entry_of_pack(include, file.meta_or_default(), resolved)
         });
         let mut entries: Vec<TargetEntry> = downloads.collect();
         self.refuse_what_cannot_be_downloaded(&kept)?;
@@ -84,7 +80,7 @@ impl Placement<'_> {
             let files: Vec<File> = kept
                 .iter()
                 .filter(|file| file.url.is_none() && file.addon.is_none())
-                .filter(|file| file.meta.clone().unwrap_or_default().side() == side)
+                .filter(|file| file.meta_or_default().side() == side)
                 .map(|file| unmarked(file))
                 .collect();
             if files.is_empty() {
@@ -94,43 +90,41 @@ impl Placement<'_> {
                 side: side.narrowed(),
                 ..AddonMeta::default()
             };
-            let contents = Entry {
+            let resolved = Entry {
                 input: pack.clone(),
                 output: files,
                 ..Entry::default()
             };
-            entries.push(self.of_pack(include, meta, contents));
+            entries.push(self.target_entry_of_pack(include, meta, resolved));
         }
 
         Ok(entries)
     }
 
-    pub fn stored_use(&self, addon: &Addon, contents: &Entry) -> Entry {
+    pub fn lockfile_entry_of_use(&self, addon: &Addon, resolved: &Entry) -> Entry {
         let written = addon.source.line();
-        let mut stored = contents.clone();
-        stored.addon = stored.addon.filter(|exact| exact.line() != written);
+        let mut entry = resolved.clone();
+        entry.addon = entry.addon.filter(|exact| exact.line() != written);
 
-        stored
+        entry
     }
 
-    pub fn stored_include(&self, include: &Include, contents: &Entry) -> Entry {
+    pub fn lockfile_entry_of_include(&self, include: &Include, resolved: &Entry) -> Entry {
         let excluded: Vec<String> = include
             .pack()
             .excludes
             .iter()
             .map(|exclude| exclude.lock_key(&[]))
             .collect();
-        let mut stored = contents.clone();
-        stored
+        let mut entry = resolved.clone();
+        entry
             .input
             .retain(|key, input| !input.output.is_empty() || excluded.contains(key));
 
-        stored
+        entry
     }
 
-    /// Local inputs are read on every run, so they are not kept, and the output only says
-    /// where each file comes from.
-    pub fn stored_package(&self, package: &Package, contents: &Entry) -> Entry {
+    pub fn lockfile_entry_of_package(&self, package: &Package, resolved: &Entry) -> Entry {
         let input = package
             .inputs
             .iter()
@@ -138,13 +132,13 @@ impl Placement<'_> {
             .filter_map(|input| {
                 let key = input.value.lock_key(self.platforms);
                 let written = input.value.line();
-                let mut held = contents.input.get(&key)?.clone();
+                let mut held = resolved.input.get(&key)?.clone();
                 held.addon = held.addon.filter(|exact| exact.line() != written);
 
                 Some((key, held))
             })
             .collect();
-        let output = contents
+        let output = resolved
             .output
             .iter()
             .map(|file| File::copied(file.source().clone(), file.path.clone()))
@@ -157,22 +151,27 @@ impl Placement<'_> {
         }
     }
 
-    fn of_pack(&self, include: &Include, meta: AddonMeta, contents: Entry) -> TargetEntry {
+    fn target_entry_of_pack(
+        &self,
+        include: &Include,
+        meta: AddonMeta,
+        resolved: Entry,
+    ) -> TargetEntry {
         TargetEntry {
             declared_as: DeclaredAs::Include(include.clone()),
             label: include.label(),
             directory: RelativePath::root(),
             meta,
             minecraft: self.minecraft(),
-            contents,
+            resolved,
         }
     }
 
     fn refuse_what_cannot_be_downloaded(&self, files: &[&File]) -> Result<(), ProviderError> {
         let refused = files.iter().find(|file| {
-            let meta = file.meta.clone().unwrap_or_default();
-
-            file.url.is_none() && file.addon.is_some() && meta.installs_on(self.side)
+            file.url.is_none()
+                && file.addon.is_some()
+                && file.meta_or_default().installs_on(self.side)
         });
 
         match refused {

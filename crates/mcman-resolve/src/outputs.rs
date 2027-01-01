@@ -10,7 +10,6 @@ use mcman_model::{
 
 use crate::{error::ProviderError, locking::LockKey};
 
-/// The files a package makes of its inputs.
 pub struct PackageOutput<'a> {
     package: &'a Package,
     inputs: Vec<&'a Entry>,
@@ -35,12 +34,11 @@ impl<'a> PackageOutput<'a> {
         Ok(self
             .chosen()?
             .into_iter()
-            .map(|file| self.filled(file))
+            .map(|file| self.completed_from_inputs(file))
             .collect())
     }
 
-    /// `file` with what it takes from the input it's copied from.
-    pub fn filled(&self, file: File) -> File {
+    pub fn completed_from_inputs(&self, file: File) -> File {
         if self.package.build.is_some() {
             return file;
         }

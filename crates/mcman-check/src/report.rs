@@ -177,7 +177,7 @@ fn folder_of_jar(path: &RelativePath) -> Option<String> {
 }
 
 fn may_hold_jars(entry: &TargetEntry) -> bool {
-    match entry.plain_downloads() {
+    match entry.downloads_if_only_downloads() {
         Some(downloads) => downloads
             .iter()
             .any(|download| folder_of_jar(&entry.directory.join(&download.path)).is_some()),

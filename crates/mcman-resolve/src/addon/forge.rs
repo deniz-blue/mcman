@@ -65,7 +65,7 @@ impl ResolveAddon for ForgeAddon {
         asked_about
     }
 
-    fn build(&self, entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
+    fn needed_build(&self, entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
         installer_build(entry, self.install)
     }
 }

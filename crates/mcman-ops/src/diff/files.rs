@@ -39,7 +39,7 @@ impl Compared for OwnFile {
             .iter()
             .filter(|entry| is_of_own_files(entry))
             .flat_map(|entry| {
-                entry.contents.output.iter().map(|file| OwnFile {
+                entry.resolved.output.iter().map(|file| OwnFile {
                     path: entry.directory.join(&file.path),
                     checksums: file.checksums.clone(),
                 })
@@ -79,13 +79,13 @@ impl Compared for OwnFile {
 fn is_of_own_files(entry: &TargetEntry) -> bool {
     match &entry.declared_as {
         DeclaredAs::Use => entry
-            .contents
+            .resolved
             .addon
             .as_ref()
             .is_some_and(|addon| !addon.is_pinned_by_lockfile()),
         DeclaredAs::Include(include) => {
             !matches!(include.kind(), PackFormat::Mrpack | PackFormat::CurseForge)
-                && entry.contents.downloads().next().is_none()
+                && entry.resolved.downloads().next().is_none()
         }
         DeclaredAs::Package(_) => false,
     }

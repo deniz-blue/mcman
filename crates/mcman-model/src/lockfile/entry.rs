@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     addons::{download::DownloadAddon, AddonMeta, AddonSource},
     lockfile::line_of,
-    platform::Platform,
+    platform::{Platform, PlatformKind},
 };
 
 #[serde_with::skip_serializing_none]
@@ -36,17 +36,9 @@ pub struct File {
 }
 
 impl Entry {
-    pub fn of_platform(platform: &Platform) -> Self {
-        Self {
-            version: platform.version.clone(),
-            build: platform.build.clone(),
-            ..Self::default()
-        }
-    }
-
-    pub fn platform(&self, written: &Platform) -> Platform {
+    pub fn to_platform(&self, kind: PlatformKind) -> Platform {
         Platform {
-            kind: written.kind,
+            kind,
             version: self.version.clone(),
             build: self.build.clone(),
         }
@@ -83,6 +75,16 @@ impl Entry {
     }
 }
 
+impl From<&Platform> for Entry {
+    fn from(platform: &Platform) -> Self {
+        Self {
+            version: platform.version.clone(),
+            build: platform.build.clone(),
+            ..Self::default()
+        }
+    }
+}
+
 impl File {
     pub fn at(path: RelativePath) -> Self {
         Self {
@@ -101,6 +103,10 @@ impl File {
             from: (from != path).then_some(from),
             ..Self::at(path)
         }
+    }
+
+    pub fn meta_or_default(&self) -> AddonMeta {
+        self.meta.clone().unwrap_or_default()
     }
 
     pub fn source(&self) -> &RelativePath {

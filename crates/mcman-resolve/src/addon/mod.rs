@@ -91,8 +91,7 @@ pub trait ResolveAddon: Send + Sync {
         Vec::new()
     }
 
-    /// What has to run before the output of `entry` exists.
-    fn build(&self, _entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
+    fn needed_build(&self, _entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
         Ok(None)
     }
 }
@@ -107,8 +106,8 @@ impl ResolveAddon for AddonSource {
         match_addon_source!(self, addon => addon.platforms_asked_about(platforms))
     }
 
-    fn build(&self, entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
-        match_addon_source!(self, addon => addon.build(entry))
+    fn needed_build(&self, entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
+        match_addon_source!(self, addon => addon.needed_build(entry))
     }
 }
 

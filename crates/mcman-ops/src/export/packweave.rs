@@ -17,7 +17,7 @@ use mcman_resolve::{
 };
 
 pub fn needs_files(entry: &TargetEntry) -> bool {
-    match entry.plain_downloads() {
+    match entry.downloads_if_only_downloads() {
         Some(downloads) => downloads.into_iter().any(|download| {
             let installed_at = entry.directory.join(&download.path);
 

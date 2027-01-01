@@ -73,7 +73,7 @@ impl LockedVersions {
         let &locked = found.first()?;
         let download = modrinth_download(locked);
         let agree = found.iter().all(|other| {
-            other.contents.addon == locked.contents.addon && modrinth_download(other) == download
+            other.resolved.addon == locked.resolved.addon && modrinth_download(other) == download
         });
 
         agree.then_some(locked)
@@ -83,7 +83,7 @@ impl LockedVersions {
         let Some(locked) = self.agreed_on(entry) else {
             return;
         };
-        let Some(exact) = &locked.contents.addon else {
+        let Some(exact) = &locked.resolved.addon else {
             return;
         };
         let Item::Addon(addon) = &mut entry.item else {
@@ -126,11 +126,11 @@ fn is_in(locked: &TargetEntry, folder: &str) -> bool {
 }
 
 fn modrinth_download(locked: &TargetEntry) -> Option<DownloadAddon> {
-    if !matches!(locked.contents.addon, Some(AddonSource::Modrinth(_))) {
+    if !matches!(locked.resolved.addon, Some(AddonSource::Modrinth(_))) {
         return None;
     }
 
-    locked.contents.downloads().next()
+    locked.resolved.downloads().next()
 }
 
 fn version_id_of(download: &DownloadAddon) -> Option<String> {

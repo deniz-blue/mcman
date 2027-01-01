@@ -26,7 +26,7 @@ use mcman_resolve::{
 };
 
 pub fn needs_files(entry: &TargetEntry) -> bool {
-    entry.plain_downloads().is_none()
+    entry.downloads_if_only_downloads().is_none()
 }
 
 pub struct PackwizFiles {
