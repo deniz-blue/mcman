@@ -18,7 +18,7 @@ pub mod download;
 pub mod fabric;
 pub mod forge;
 pub mod github;
-mod hangar;
+pub mod hangar;
 mod installer;
 pub mod jenkins;
 pub mod local;

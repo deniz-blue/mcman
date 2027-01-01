@@ -14,17 +14,7 @@ use crate::{
     project_page::{Licence, Need, PageLink, PageRequest, ProjectDependency, ProjectPage},
     providers::{day_of, ListedChannel, PublishedProject, PublishedRelease},
 };
-use mcman_resolve::context::AppContext;
-
-fn platform_of(loaders: &[String]) -> HangarPlatform {
-    let has = |name: &str| loaders.iter().any(|loader| loader == name);
-
-    match () {
-        () if has("velocity") => HangarPlatform::Velocity,
-        () if has("bungeecord") || has("waterfall") => HangarPlatform::Waterfall,
-        () => HangarPlatform::Paper,
-    }
-}
+use mcman_resolve::{addon::hangar::platform_of_loaders, context::AppContext};
 
 fn minecraft_on(platform: HangarPlatform, minecraft: Option<&str>) -> Option<&str> {
     minecraft.filter(|_| platform == HangarPlatform::Paper)
@@ -49,7 +39,7 @@ pub(crate) async fn search(
         return Ok(vec![found(named(&client, &project).await?, version)]);
     }
 
-    let platform = platform_of(&request.header.loaders);
+    let platform = platform_of_loaders(&request.header.loaders);
     let minecraft = minecraft_on(platform, request.header.minecraft());
     let projects = client
         .search(request.text.trim(), platform, minecraft, RESULTS)
@@ -79,7 +69,7 @@ pub(crate) async fn page(
     let client = ctx.hangar();
     let project = named(&client, project).await?;
     let slug = &project.namespace.slug;
-    let platform = platform_of(&request.loaders);
+    let platform = platform_of_loaders(&request.loaders);
     let minecraft = minecraft_on(platform, request.minecraft.as_deref());
     let (body, versions) = futures::join!(
         client.main_page(slug),

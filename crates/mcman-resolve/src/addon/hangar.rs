@@ -52,25 +52,51 @@ impl ResolveAddon for HangarAddon {
 }
 
 fn hangar_platform_of(platforms: &[Platform]) -> Option<(PlatformKind, HangarPlatform)> {
-    platforms.iter().find_map(|platform| {
-        let hangar = match platform.kind {
-            PlatformKind::Velocity => HangarPlatform::Velocity,
-            PlatformKind::BungeeCord => HangarPlatform::Waterfall,
-            PlatformKind::Paper
-            | PlatformKind::Purpur
-            | PlatformKind::Folia
-            | PlatformKind::Spigot
-            | PlatformKind::Bukkit => HangarPlatform::Paper,
-            PlatformKind::Minecraft
-            | PlatformKind::Sponge
-            | PlatformKind::Fabric
-            | PlatformKind::Quilt
-            | PlatformKind::NeoForge
-            | PlatformKind::Forge => return None,
-        };
+    platforms
+        .iter()
+        .find_map(|platform| Some((platform.kind, platform_of_kind(platform.kind)?)))
+}
 
-        Some((platform.kind, hangar))
-    })
+pub fn platform_of_loaders(loaders: &[String]) -> HangarPlatform {
+    let runs_on = |wanted: HangarPlatform| {
+        loaders
+            .iter()
+            .any(|loader| platform_of_loader(loader) == Some(wanted))
+    };
+
+    [HangarPlatform::Velocity, HangarPlatform::Waterfall]
+        .into_iter()
+        .find(|platform| runs_on(*platform))
+        .unwrap_or(HangarPlatform::Paper)
+}
+
+fn platform_of_loader(loader: &str) -> Option<HangarPlatform> {
+    if loader == "waterfall" {
+        return Some(HangarPlatform::Waterfall);
+    }
+    let kind = PlatformKind::ALL
+        .iter()
+        .find(|kind| kind.type_name() == loader)?;
+
+    platform_of_kind(*kind)
+}
+
+fn platform_of_kind(kind: PlatformKind) -> Option<HangarPlatform> {
+    match kind {
+        PlatformKind::Velocity => Some(HangarPlatform::Velocity),
+        PlatformKind::BungeeCord => Some(HangarPlatform::Waterfall),
+        PlatformKind::Paper
+        | PlatformKind::Purpur
+        | PlatformKind::Folia
+        | PlatformKind::Spigot
+        | PlatformKind::Bukkit => Some(HangarPlatform::Paper),
+        PlatformKind::Minecraft
+        | PlatformKind::Sponge
+        | PlatformKind::Fabric
+        | PlatformKind::Quilt
+        | PlatformKind::NeoForge
+        | PlatformKind::Forge => None,
+    }
 }
 
 struct HangarLookup<'a> {
