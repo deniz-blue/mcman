@@ -2,12 +2,11 @@ use std::borrow::Borrow;
 use std::{collections::HashMap, future::Future, path::PathBuf, pin::Pin, sync::mpsc::Sender};
 
 use mcman_check::{report::check_targets, summary::CheckSummary};
-use mcman_edit::{Entry, OnDisk, PackHeader};
+use mcman_edit::{Entry, PackHeader};
 use mcman_editing::{
     describe::{self, listed_addons, Descriptions},
     lookup::{look_up, VersionsByEntry},
 };
-use mcman_io::fs::{count_files_under, GIT_DIRECTORY};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::project::targets;
 use mcman_output::TaskReporter;
@@ -15,16 +14,14 @@ use mcman_resolve::{
     context::AppContext, modrinth_versions::identify_files, project::Project, reuse::LockfileReuse,
     selection::TargetSelection,
 };
-use miette::Report;
 use tokio::{
     runtime,
     sync::mpsc::UnboundedReceiver,
-    task::{spawn_blocking, JoinError, LocalSet},
+    task::{JoinError, LocalSet},
 };
 
 use crate::{
     app::App,
-    folder_listing::{file_size, list_folder},
     play_jobs::{self, PlayCommand, PlayReply},
 };
 
@@ -40,14 +37,7 @@ pub enum WorkerRequest {
     IdentifyFiles(Vec<String>),
     DescribeRows(Vec<AddonSource>),
     DescribeOpened(Box<AddonSource>),
-    Disk(DiskRead),
     Play(Box<PlayCommand>),
-}
-
-pub enum DiskRead {
-    List(PathBuf),
-    Count(PathBuf),
-    Size(PathBuf),
 }
 
 impl PlayCommand {
@@ -59,39 +49,12 @@ impl PlayCommand {
     }
 }
 
-impl DiskRead {
-    async fn answer(self) -> Reply {
-        let read = spawn_blocking(move || match self {
-            Self::List(folder) => {
-                let listed = list_folder(&folder).map_err(message);
-                Reply::Listed(folder, listed)
-            }
-            Self::Count(folder) => {
-                let counted = count_files_under(&folder, &[GIT_DIRECTORY]);
-                Reply::Counted(
-                    folder,
-                    counted.map_err(|error| message(Report::from(error))),
-                )
-            }
-            Self::Size(file) => {
-                let size = file_size(&file);
-                Reply::Sized(file, size)
-            }
-        });
-
-        read.await.unwrap_or_else(crashed)
-    }
-}
-
 pub enum Reply {
     Delivered,
     Apply(Change),
     LookedUp(Result<VersionsByEntry, String>),
     FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
     Described(Descriptions),
-    Listed(PathBuf, Result<Vec<OnDisk>, String>),
-    Counted(PathBuf, Result<usize, String>),
-    Sized(PathBuf, Result<u64, String>),
     Play(u64, PlayReply),
     Crashed(String),
 }
@@ -190,7 +153,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
         WorkerRequest::DescribeOpened(addon) => {
             Reply::Described(describe::all(ctx, std::slice::from_ref(&*addon)).await)
         }
-        WorkerRequest::Disk(read) => read.answer().await,
         WorkerRequest::Play(command) => command.answer(ctx).await,
     }
 }

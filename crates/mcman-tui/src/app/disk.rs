@@ -5,12 +5,15 @@ use std::{
 };
 
 use mcman_edit::{Entry, EntryId, Item, OnDisk, PackHeader};
+use mcman_io::fs::{count_files_under, GIT_DIRECTORY};
 use mcman_model::addons::AddonKind;
+use miette::Report;
 
 use crate::{
     app::App,
     file_preview::PreviewedFile,
-    worker::{DiskRead, WorkerRequest},
+    folder_listing::{file_size, list_folder},
+    worker::message,
 };
 
 #[derive(Default)]
@@ -115,12 +118,12 @@ impl App {
         }
     }
 
-    pub(crate) fn listed(&mut self, folder: PathBuf, found: Result<Vec<OnDisk>, String>) {
+    fn listed(&mut self, folder: PathBuf, found: Result<Vec<OnDisk>, String>) {
         self.pack.disk.listings.insert(folder, Some(found));
         self.redraw_disk();
     }
 
-    pub(crate) fn sized(&mut self, file: PathBuf, size: Result<u64, String>) {
+    fn sized(&mut self, file: PathBuf, size: Result<u64, String>) {
         self.pack.disk.sizes.insert(file, Some(size));
         self.redraw_disk();
     }
@@ -170,8 +173,11 @@ impl App {
             return size.clone();
         }
         self.pack.disk.sizes.insert(file.to_owned(), None);
-        self.jobs
-            .ask(WorkerRequest::Disk(DiskRead::Size(file.to_owned())));
+        let (wanted, file) = (file.to_owned(), file.to_owned());
+        self.jobs.ask_blocking_then(
+            move || file_size(&wanted),
+            |app, size| app.sized(file, size),
+        );
 
         None
     }
@@ -184,8 +190,14 @@ impl App {
     ) {
         if !self.pack.disk.counts.contains_key(folder) {
             self.pack.disk.counts.insert(folder.to_owned(), None);
-            self.jobs
-                .ask(WorkerRequest::Disk(DiskRead::Count(folder.to_owned())));
+            let (wanted, folder) = (folder.to_owned(), folder.to_owned());
+            self.jobs.ask_blocking_then(
+                move || count_files_under(&wanted, &[GIT_DIRECTORY]),
+                |app, counted| {
+                    let counted = counted.map_err(|error| message(Report::from(error)));
+                    app.pack.disk.counted(folder, counted);
+                },
+            );
         }
         if !self.tree.folded.contains(&entry.id) {
             entry.children = self.on_disk(folder, &entry.folder, entry.group_header.as_ref(), seen);
@@ -201,8 +213,11 @@ impl App {
     ) -> Vec<Entry> {
         let Some(listing) = self.pack.disk.listings.get(folder) else {
             self.pack.disk.listings.insert(folder.to_owned(), None);
-            self.jobs
-                .ask(WorkerRequest::Disk(DiskRead::List(folder.to_owned())));
+            let (wanted, folder) = (folder.to_owned(), folder.to_owned());
+            self.jobs.ask_blocking_then(
+                move || list_folder(&wanted).map_err(message),
+                |app, found| app.listed(folder, found),
+            );
             return Vec::new();
         };
         let Some(Ok(found)) = listing.clone() else {

@@ -34,9 +34,6 @@ impl App {
                 self.pack.looked_up.descriptions.extend(descriptions);
                 self.redraw_disk();
             }
-            Reply::Listed(folder, items) => self.listed(folder, items),
-            Reply::Counted(folder, count) => self.pack.disk.counted(folder, count),
-            Reply::Sized(file, size) => self.sized(file, size),
             Reply::Play(generation, reply) => self.play_answered(generation, reply),
         }
     }

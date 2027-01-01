@@ -101,10 +101,15 @@ impl Jobs {
         &mut self,
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Awaited<T> {
-        self.ask_while_awaited(move |_| async move {
-            let done = spawn_blocking(work).await;
-            done.unwrap_or_else(|error| resume_unwind(error.into_panic()))
-        })
+        self.ask_while_awaited(move |_| run_blocking(work))
+    }
+
+    pub(crate) fn ask_blocking_then<T: Send + 'static>(
+        &mut self,
+        work: impl FnOnce() -> T + Send + 'static,
+        then: impl FnOnce(&mut App, T) + Send + 'static,
+    ) {
+        self.ask_then(move |_| run_blocking(work), then);
     }
 
     pub(crate) fn ask_for_the_preview(
@@ -144,6 +149,12 @@ impl Jobs {
             );
         }
     }
+}
+
+async fn run_blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    let done = spawn_blocking(work).await;
+
+    done.unwrap_or_else(|error| resume_unwind(error.into_panic()))
 }
 
 async fn paint(
