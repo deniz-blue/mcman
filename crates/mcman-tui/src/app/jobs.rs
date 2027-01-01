@@ -6,10 +6,10 @@ use mcman_resolve::context::AppContext;
 use tokio::{sync::oneshot, task::spawn_blocking};
 
 use crate::{
-    app::{pages::AddChoices, AfterSaving, ProjectView},
+    app::{pages::AddChoices, AfterSaving, App, ProjectView},
     file_preview::{FilePreview, PreviewedFile},
     pictures::Pictures,
-    worker::{message, WorkerRequest},
+    worker::{message, Reply, WorkerRequest},
 };
 
 pub(crate) struct Awaited<T>(Option<oneshot::Receiver<T>>);
@@ -54,6 +54,23 @@ impl Jobs {
         self.queued.push(request);
     }
 
+    pub(crate) fn ask_then<T, W>(
+        &mut self,
+        work: impl FnOnce(AppContext) -> W + Send + 'static,
+        then: impl FnOnce(&mut App, T) + Send + 'static,
+    ) where
+        T: Send + 'static,
+        W: Future<Output = T> + 'static,
+    {
+        self.ask(WorkerRequest::Run(Box::new(move |ctx| {
+            Box::pin(async move {
+                let done = work(ctx).await;
+
+                Reply::Apply(Box::new(move |app| then(app, done)))
+            })
+        })));
+    }
+
     pub(crate) fn ask_while_awaited<T, W>(
         &mut self,
         work: impl FnOnce(AppContext) -> W + Send + 'static,
@@ -63,12 +80,14 @@ impl Jobs {
         W: Future<Output = T> + 'static,
     {
         let (mut answer, awaited) = oneshot::channel();
-        self.ask(WorkerRequest::Awaited(Box::new(move |ctx| {
+        self.ask(WorkerRequest::Run(Box::new(move |ctx| {
             Box::pin(async move {
                 tokio::select! {
                     found = work(ctx) => drop(answer.send(found)),
                     () = answer.closed() => {}
                 }
+
+                Reply::Delivered
             })
         })));
 

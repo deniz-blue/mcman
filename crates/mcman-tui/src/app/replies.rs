@@ -19,6 +19,7 @@ impl App {
     pub fn on_reply(&mut self, reply: Reply) {
         match reply {
             Reply::Delivered => {}
+            Reply::Apply(change) => change(self),
             Reply::Crashed(message) => {
                 self.jobs.busy = None;
                 self.jobs.quick_add = None;
@@ -65,11 +66,8 @@ impl App {
                 }
             }
             Reply::Play(generation, reply) => self.play_answered(generation, reply),
-            Reply::Built(target, built) => self.built(&target, built),
-            Reply::Checked(checked) => self.checked(checked),
             Reply::SavedAs(output, saved) => self.saved_as(&output, saved),
             Reply::Reloaded(reloaded) => self.reloaded(reloaded),
-            Reply::LockfileRead(locked) => self.lockfile_read(locked),
         }
     }
 

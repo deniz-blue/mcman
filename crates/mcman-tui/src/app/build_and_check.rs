@@ -1,12 +1,12 @@
 use mcman_check::summary::CheckSummary;
 use mcman_edit::Entry;
-use mcman_editing::lock::LockedVersions;
+use mcman_editing::lock::{locked_versions, LockedVersions};
 
 use crate::{
     app::{commands::Screen, App, FindingsPage, Page},
     icons::Icon,
     view::text::TextScroll,
-    worker::{ManifestCommand, WorkerRequest},
+    worker::{build_target, check_targets_of, message},
 };
 
 pub(crate) enum AfterSaving {
@@ -59,14 +59,16 @@ impl App {
         }
         self.ui.notice = None;
         self.jobs.busy = Some("building");
-        self.jobs
-            .ask(WorkerRequest::Manifest(ManifestCommand::Build {
-                manifest: self.pack.file_path().to_owned(),
-                target: target.name.clone(),
-            }));
+        let manifest = self.pack.file_path().to_owned();
+        let name = target.name.clone();
+        let wanted = name.clone();
+        self.jobs.ask_then(
+            move |ctx| async move { build_target(&ctx, manifest, wanted).await.map_err(message) },
+            move |app, built| app.built(&name, built),
+        );
     }
 
-    pub(crate) fn built(&mut self, target: &str, built: Result<(), String>) {
+    fn built(&mut self, target: &str, built: Result<(), String>) {
         self.jobs.busy = None;
         match built {
             Ok(()) => {
@@ -83,13 +85,14 @@ impl App {
         }
         self.ui.notice = None;
         self.jobs.busy = Some("checking");
-        self.jobs
-            .ask(WorkerRequest::Manifest(ManifestCommand::Check(
-                self.pack.file_path().to_owned(),
-            )));
+        let manifest = self.pack.file_path().to_owned();
+        self.jobs.ask_then(
+            move |ctx| async move { check_targets_of(&ctx, manifest).await.map_err(message) },
+            App::checked,
+        );
     }
 
-    pub(crate) fn checked(&mut self, checked: Result<(CheckSummary, Option<String>), String>) {
+    fn checked(&mut self, checked: Result<(CheckSummary, Option<String>), String>) {
         self.jobs.busy = None;
         let (summary, problem) = match checked {
             Ok(checked) => checked,
@@ -111,13 +114,14 @@ impl App {
     }
 
     pub(crate) fn read_the_lockfile_again(&mut self) {
-        self.jobs
-            .ask(WorkerRequest::Manifest(ManifestCommand::ReadLockfile(
-                self.pack.file_path().to_owned(),
-            )));
+        let manifest = self.pack.file_path().to_owned();
+        self.jobs.ask_then(
+            move |_| async move { locked_versions(&manifest).map_err(message) },
+            App::lockfile_read,
+        );
     }
 
-    pub(crate) fn lockfile_read(&mut self, locked: Result<LockedVersions, String>) {
+    fn lockfile_read(&mut self, locked: Result<LockedVersions, String>) {
         if let Ok(locked) = locked {
             self.pack.locked = locked;
             self.reread();

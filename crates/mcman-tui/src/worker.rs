@@ -12,7 +12,6 @@ use mcman_edit::{Entry, OnDisk, PackDocument, PackHeader, ReleaseFile};
 use mcman_editing::{
     describe::{self, listed_addons, Descriptions},
     download::download_release,
-    lock::{locked_versions, LockedVersions},
     lookup::{look_up, VersionsByEntry},
     open::{open_pack, OpenPack},
     picture::picture_bytes,
@@ -39,15 +38,17 @@ use tokio::{
 };
 
 use crate::{
+    app::App,
     folder_listing::{file_size, list_folder},
     pictures::{Painter, PictureKey},
     play_jobs::{self, PlayCommand, PlayReply},
 };
 
-pub type Job = Box<dyn FnOnce(AppContext) -> Pin<Box<dyn Future<Output = ()>>> + Send>;
+pub type Job = Box<dyn FnOnce(AppContext) -> Pin<Box<dyn Future<Output = Reply>>> + Send>;
+pub type Change = Box<dyn FnOnce(&mut App) + Send>;
 
 pub enum WorkerRequest {
-    Awaited(Job),
+    Run(Job),
     LookUp {
         header: PackHeader,
         entries: Vec<Entry>,
@@ -66,7 +67,6 @@ pub enum WorkerRequest {
         folder: PathBuf,
     },
     Play(Box<PlayCommand>),
-    Manifest(ManifestCommand),
     Reload(PackFile),
 }
 
@@ -90,12 +90,6 @@ pub enum SaveCommand {
         document: Box<dyn PackDocument>,
         output: PathBuf,
     },
-}
-
-pub enum ManifestCommand {
-    Build { manifest: PathBuf, target: String },
-    ReadLockfile(PathBuf),
-    Check(PathBuf),
 }
 
 impl PlayCommand {
@@ -151,23 +145,9 @@ impl SaveCommand {
     }
 }
 
-impl ManifestCommand {
-    async fn answer(self, ctx: &AppContext) -> Reply {
-        match self {
-            Self::Build { manifest, target } => {
-                let built = build_target(ctx, manifest, target.clone()).await;
-                Reply::Built(target, built.map_err(message))
-            }
-            Self::ReadLockfile(manifest) => {
-                Reply::LockfileRead(locked_versions(&manifest).map_err(message))
-            }
-            Self::Check(manifest) => Reply::Checked(check(ctx, manifest).await.map_err(message)),
-        }
-    }
-}
-
 pub enum Reply {
     Delivered,
+    Apply(Change),
     LookedUp(Result<VersionsByEntry, String>),
     FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
     Described(Descriptions),
@@ -180,9 +160,6 @@ pub enum Reply {
     SavedAs(PathBuf, Result<OpenPack, String>),
     Downloaded(Result<PathBuf, String>),
     Play(u64, PlayReply),
-    Built(String, Result<(), String>),
-    LockfileRead(Result<LockedVersions, String>),
-    Checked(Result<(CheckSummary, Option<String>), String>),
     Reloaded(Result<OpenPack, String>),
     Crashed(String),
 }
@@ -270,10 +247,7 @@ pub fn serve(
 
 pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
     match command {
-        WorkerRequest::Awaited(job) => {
-            job(ctx.clone()).await;
-            Reply::Delivered
-        }
+        WorkerRequest::Run(job) => job(ctx.clone()).await,
         WorkerRequest::LookUp { header, entries } => {
             Reply::LookedUp(look_up(ctx, &header, &entries).await.map_err(message))
         }
@@ -295,7 +269,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
             Reply::Downloaded(saved.map_err(message))
         }
         WorkerRequest::Play(command) => command.answer(ctx).await,
-        WorkerRequest::Manifest(command) => command.answer(ctx).await,
         WorkerRequest::Reload(file) => Reply::Reloaded(open_pack(file).map_err(message)),
     }
 }
@@ -313,7 +286,11 @@ async fn save_and_open_as(
     open_pack(saved)
 }
 
-async fn build_target(ctx: &AppContext, manifest: PathBuf, target: String) -> miette::Result<()> {
+pub(crate) async fn build_target(
+    ctx: &AppContext,
+    manifest: PathBuf,
+    target: String,
+) -> miette::Result<()> {
     let project = Project::load(manifest).await?;
     let selection = TargetSelection::from_names(vec![target]);
 
@@ -328,7 +305,7 @@ async fn build_target(ctx: &AppContext, manifest: PathBuf, target: String) -> mi
     .map(drop)
 }
 
-async fn check(
+pub(crate) async fn check_targets_of(
     ctx: &AppContext,
     manifest: PathBuf,
 ) -> miette::Result<(CheckSummary, Option<String>)> {
