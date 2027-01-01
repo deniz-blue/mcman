@@ -361,11 +361,10 @@ fn mark_of(app: &App, event: Event) -> Span<'static> {
 fn detail_of(change: &Change) -> String {
     match (change.event, &change.new_version, change.changed_lines) {
         (Event::Removed, ..) => "deleted".to_owned(),
-        (Event::Disabled, ..) => "disabled".to_owned(),
-        (Event::Renamed, ..) => "renamed".to_owned(),
+        (Event::Disabled | Event::Renamed, ..) => change.event.to_string(),
         (_, Some(version), _) => version.clone(),
         (_, None, Some(lines)) => counted(lines, "line"),
-        (Event::Changed, None, None) => "changed".to_owned(),
+        (Event::Changed, None, None) => change.event.to_string(),
         (Event::Added | Event::NewVersion, None, None) => String::new(),
     }
 }
