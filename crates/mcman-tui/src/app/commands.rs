@@ -519,7 +519,7 @@ impl App {
         }
     }
 
-    pub(crate) fn run_chosen_command(&mut self) {
+    fn run_chosen_command(&mut self) {
         let chosen = self
             .palette()
             .and_then(|palette| palette.shown().get(palette.selected).copied());
@@ -530,7 +530,7 @@ impl App {
         }
     }
 
-    pub(crate) fn on_palette_key(&mut self, key: KeyEvent) {
+    fn on_palette_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc => self.back(),
             KeyCode::Backspace

@@ -176,14 +176,10 @@ impl App {
 
     fn click_menu_item(&mut self, index: usize) {
         if self.naming().is_some() {
-            self.create_suggested(index);
-        } else if self.palette().is_some() {
-            self.select(index);
-            self.run_chosen_command();
-        } else {
-            self.select(index);
-            self.add_chosen();
+            return self.create_suggested(index);
         }
+        self.select(index);
+        self.choose_selected();
     }
 
     fn click_item(&mut self, index: usize) {

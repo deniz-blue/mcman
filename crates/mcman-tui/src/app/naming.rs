@@ -158,7 +158,7 @@ impl App {
         })));
     }
 
-    pub(crate) fn on_naming_key(&mut self, key: KeyEvent) {
+    fn on_naming_key(&mut self, key: KeyEvent) {
         self.ui.notice = None;
         match key.code {
             KeyCode::Esc => return self.back(),

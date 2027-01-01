@@ -257,7 +257,7 @@ impl App {
         }
     }
 
-    pub(crate) fn on_add_menu_key(&mut self, key: KeyEvent) {
+    fn on_add_menu_key(&mut self, key: KeyEvent) {
         match MenuKey::of(key.code) {
             Some(MenuKey::Leave) => self.back(),
             Some(MenuKey::Choose) => self.add_chosen(),
@@ -280,7 +280,7 @@ impl App {
         }
     }
 
-    pub(crate) fn add_chosen(&mut self) {
+    fn add_chosen(&mut self) {
         let Some(menu) = self.add_menu() else {
             return;
         };
