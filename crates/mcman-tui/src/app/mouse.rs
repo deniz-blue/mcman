@@ -95,9 +95,7 @@ impl App {
     fn click_on_the_value_menu(&mut self, target: Option<&ClickTarget>) {
         match target {
             Some(ClickTarget::MenuItem(index)) => {
-                if let Some(menu) = &mut self.ui.value_menu {
-                    menu.selected = *index;
-                }
+                self.select(*index);
                 self.take_value();
             }
             Some(ClickTarget::Popup) => {}
