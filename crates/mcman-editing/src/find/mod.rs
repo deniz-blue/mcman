@@ -4,11 +4,10 @@ use std::path::PathBuf;
 use mcman_edit::{PackHeader, ReleaseFile};
 use miette::Result;
 
-use crate::providers::{curseforge, hangar, modrinth, spigot, PublishedProject};
+use crate::providers::{curseforge, github, hangar, modrinth, spigot, PublishedProject};
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
-pub(super) mod github;
 pub mod local;
 mod maven;
 mod server;
@@ -93,7 +92,7 @@ pub async fn search(ctx: &AppContext, request: &FindRequest) -> Result<Vec<Searc
         AddonKind::CurseForge => curseforge::search(ctx, request, written).await,
         AddonKind::Hangar => hangar::search(ctx, request, written).await,
         AddonKind::Spigot => spigot::search(ctx, request, written).await,
-        AddonKind::GitHub => github::find(ctx, request, written).await,
+        AddonKind::GitHub => github::search(ctx, request, written).await,
         AddonKind::Maven => maven::find(ctx, request, written).await,
         AddonKind::Download => Ok(local::url(request)),
         AddonKind::File | AddonKind::Folder => local::browse(request),

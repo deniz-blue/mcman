@@ -1,16 +1,27 @@
+use async_trait::async_trait;
 use glob::Pattern;
-use mcman_api::github::GitHubRelease;
-use mcman_model::addons::{
-    github::{GitHubAddon, RepositoryName},
-    AddonSource,
+use mcman_api::github::{GitHubRelease, GitHubRepository};
+use mcman_edit::ReleaseFile;
+use mcman_model::{
+    addons::{
+        github::{GitHubAddon, RepositoryName},
+        AddonSource,
+    },
+    version::exact_version,
 };
-use miette::{miette, IntoDiagnostic, Result};
-
-use crate::find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS};
-use crate::providers::day_of;
 use mcman_resolve::context::AppContext;
+use miette::{miette, IntoDiagnostic, Result};
+use url::Url;
+
+use crate::{
+    describe::DescribeAddon,
+    find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS},
+    project_page::{Licence, PageLink, ProjectPage},
+    providers::{day_of, ListedChannel, PublishedProject, PublishedRelease},
+};
 
 const CHECKSUM_FILES: [&str; 5] = [".asc", ".md5", ".sha1", ".sha256", ".sha512"];
+const RELEASES_LISTED: usize = 30;
 
 fn releases_of_repository(repository: RepositoryName) -> SearchResult {
     SearchResult::new(
@@ -19,7 +30,7 @@ fn releases_of_repository(repository: RepositoryName) -> SearchResult {
     )
 }
 
-pub async fn find(
+pub(crate) async fn search(
     ctx: &AppContext,
     request: &FindRequest,
     written: Option<AddonSource>,
@@ -95,14 +106,17 @@ fn is_installable(asset_name: &str) -> bool {
     !CHECKSUM_FILES.iter().any(|end| asset_name.ends_with(end))
 }
 
-pub(crate) fn installable(release: &GitHubRelease) -> Vec<String> {
+fn installable(release: &GitHubRelease) -> Vec<String> {
     let mut names = asset_names(release);
     names.retain(|name| is_installable(name));
 
     names
 }
 
-pub async fn releases(ctx: &AppContext, repository: &RepositoryName) -> Result<Vec<SearchResult>> {
+pub(crate) async fn releases(
+    ctx: &AppContext,
+    repository: &RepositoryName,
+) -> Result<Vec<SearchResult>> {
     let releases = ctx
         .github()
         .releases(repository.owner(), repository.name())
@@ -163,7 +177,7 @@ fn listed(repository: &RepositoryName, releases: &[GitHubRelease]) -> Vec<Search
         .collect()
 }
 
-pub fn assets(release: &GitHubAddon, is_latest: bool, all: &[String]) -> Vec<SearchResult> {
+pub(crate) fn assets(release: &GitHubAddon, is_latest: bool, all: &[String]) -> Vec<SearchResult> {
     all.iter()
         .filter(|name| is_installable(name))
         .map(|name| picked(release, is_latest, all, name))
@@ -202,6 +216,172 @@ fn pattern_across_releases(tag: &str, name: &str, all: &[String]) -> Option<Stri
     let matching = all.iter().filter(|other| glob.matches(other)).count();
 
     (matching == 1).then_some(pattern)
+}
+
+impl From<GitHubRepository> for PublishedProject {
+    fn from(repository: GitHubRepository) -> Self {
+        let page = repository.page_url();
+        let issues = repository.has_issues.then(|| format!("{page}/issues"));
+        let links = [
+            ("page", Some(page.clone())),
+            ("homepage", repository.homepage.clone()),
+            ("issues", issues),
+        ]
+        .into_iter()
+        .filter_map(|(label, url)| {
+            Some(PageLink {
+                label: label.to_owned(),
+                url: url.filter(|url| !url.is_empty())?,
+            })
+        })
+        .collect();
+        let licence = repository.license.map(|license| Licence {
+            name: license
+                .spdx_id
+                .filter(|id| id != "NOASSERTION")
+                .unwrap_or(license.name),
+            url: None,
+        });
+        let title = repository
+            .full_name
+            .rsplit_once('/')
+            .map_or(repository.full_name.as_str(), |(_, name)| name)
+            .to_owned();
+        let (authors, icon) = match repository.owner {
+            Some(owner) => (vec![owner.login], owner.avatar_url),
+            None => (Vec::new(), None),
+        };
+        let raw = format!(
+            "https://raw.githubusercontent.com/{}/HEAD/",
+            repository.full_name
+        );
+
+        PublishedProject {
+            page: Url::parse(&page).ok(),
+            links,
+            licence,
+            title,
+            authors,
+            icon,
+            id: repository.full_name.clone(),
+            slug: repository.full_name,
+            summary: repository.description.unwrap_or_default(),
+            follows: Some(repository.stargazers_count),
+            categories: repository.topics,
+            relative_links_from: Some(format!("{page}/blob/HEAD/")),
+            relative_pictures_from: Some(raw),
+            ..PublishedProject::default()
+        }
+    }
+}
+
+pub(crate) async fn page(ctx: &AppContext, named: &RepositoryName) -> Result<ProjectPage> {
+    let (owner, name) = (named.owner(), named.name());
+    let client = ctx.github();
+    let repository = repository(ctx, named).await?;
+    let (readme, releases) =
+        futures::join!(client.readme(owner, name), client.releases(owner, name));
+    let releases = releases.into_diagnostic()?.unwrap_or_default();
+    let downloads = (releases.len() < RELEASES_LISTED).then(|| {
+        releases
+            .iter()
+            .flat_map(|release| &release.assets)
+            .map(|asset| asset.download_count)
+            .sum()
+    });
+
+    Ok(ProjectPage {
+        releases: releases
+            .into_iter()
+            .filter_map(release_with_files)
+            .collect(),
+        body: readme.into_diagnostic()?.unwrap_or_default(),
+        project: PublishedProject {
+            downloads,
+            ..repository.into()
+        },
+    })
+}
+
+async fn repository(ctx: &AppContext, named: &RepositoryName) -> Result<GitHubRepository> {
+    ctx.github()
+        .repository(named.owner(), named.name())
+        .await
+        .into_diagnostic()?
+        .ok_or_else(|| miette!("GitHub has no repository `{named}`"))
+}
+
+impl From<GitHubRelease> for PublishedRelease {
+    fn from(release: GitHubRelease) -> Self {
+        let channel = if release.prerelease {
+            ListedChannel::PreRelease
+        } else {
+            ListedChannel::Release
+        };
+
+        Self {
+            file: ReleaseFile {
+                version_id: release.tag_name.clone(),
+                version_number: release.tag_name,
+                ..ReleaseFile::default()
+            },
+            channel: Some(channel),
+            date: release.published_at.as_deref().and_then(day_of),
+            changelog: release.body.unwrap_or_default(),
+            page: release.html_url.and_then(|url| Url::parse(&url).ok()),
+            ..Self::default()
+        }
+    }
+}
+
+fn release_with_files(release: GitHubRelease) -> Option<PublishedRelease> {
+    if release.draft {
+        return None;
+    }
+    let mut files = installable(&release).into_iter().filter_map(|file| {
+        let asset = release.assets.iter().find(|asset| asset.name == file)?;
+
+        Some(ReleaseFile {
+            version_id: release.tag_name.clone(),
+            version_number: release.tag_name.clone(),
+            url: asset.browser_download_url.clone(),
+            file_name: file,
+            ..ReleaseFile::default()
+        })
+    });
+    let first = files.next()?;
+    let other_files = files.collect();
+
+    Some(PublishedRelease {
+        file: first,
+        other_files,
+        ..release.into()
+    })
+}
+
+#[async_trait]
+impl DescribeAddon for GitHubAddon {
+    async fn info(&self, ctx: &AppContext) -> Result<PublishedProject> {
+        let project = PublishedProject::from(repository(ctx, &self.repository).await?);
+
+        Ok(PublishedProject {
+            title: project.slug.clone(),
+            ..project
+        })
+    }
+
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<PublishedRelease>> {
+        let Some(tag) = exact_version(self.tag.as_deref()) else {
+            return Ok(None);
+        };
+        let found = ctx
+            .github()
+            .release_by_tag(self.repository.owner(), self.repository.name(), tag)
+            .await
+            .into_diagnostic()?;
+
+        Ok(found.map(PublishedRelease::from))
+    }
 }
 
 #[cfg(test)]

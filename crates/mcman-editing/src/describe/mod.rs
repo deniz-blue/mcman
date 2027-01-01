@@ -1,4 +1,3 @@
-mod github;
 mod written;
 
 use std::{

@@ -1,4 +1,5 @@
 pub(crate) mod curseforge;
+pub(crate) mod github;
 pub(crate) mod hangar;
 pub mod modrinth;
 pub(crate) mod spigot;
