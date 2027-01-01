@@ -359,6 +359,13 @@ impl IconSet {
         }
     }
 
+    pub fn dot(self) -> &'static str {
+        match self {
+            Self::Plain => "*",
+            Self::Emoji | Self::NerdFont | Self::Original | Self::Stroke => "●",
+        }
+    }
+
     pub fn has_pictures(self) -> bool {
         self != Self::Plain
     }

@@ -7,7 +7,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::{App, Game, PlayAction, PlayFocus, PlaySession},
     hits::ClickTarget,
-    icons::{Icon, IconSet},
+    icons::Icon,
     view::{
         controls::ButtonFace,
         counted,
@@ -43,12 +43,8 @@ fn instance_row(app: &App, session: &PlaySession, width: u16) -> Part {
     match &session.game {
         _ if session.is_busy() => cells.push(Cell::spinner(status)),
         Game::Running(game) => {
-            let dot = match app.ui.icons() {
-                IconSet::Plain => "*",
-                _ => "●",
-            };
             let line = Line::from(vec![
-                Span::styled(dot, app.ui.colors.good),
+                Span::styled(app.ui.icons().dot(), app.ui.colors.good),
                 Span::raw(format!(" {}", running_for(game.started))),
             ]);
             cells.push(Cell::words(status, status_width, line));

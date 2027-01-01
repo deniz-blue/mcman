@@ -11,7 +11,6 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::{App, ProjectFocus},
     hits::ClickTarget,
-    icons::IconSet,
     markdown::{self, Bases, MarkdownBlock},
     view::{bold, column, project::runs_on, version_style},
 };
@@ -85,11 +84,7 @@ fn release_row(
     let held_style = held
         .filter(|held| release.dated.release.is_written_as(&held.written_as))
         .map(|held| held.style);
-    let marker = match (held_style, app.ui.icons()) {
-        (Some(_), IconSet::Plain) => "*",
-        (Some(_), _) => "●",
-        (None, _) => " ",
-    };
+    let marker = held_style.map_or(" ", |_| app.ui.icons().dot());
     let number_style = held_style.unwrap_or_default();
     let tail = release_tail(app, release);
     let room = usize::from(width).saturating_sub(MARKER_COLUMNS + tail.width());
