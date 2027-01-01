@@ -79,6 +79,7 @@ impl GitClone {
             "--depth",
             "1",
             "--filter=blob:none",
+            "--",
             "origin",
             commit,
         ];
