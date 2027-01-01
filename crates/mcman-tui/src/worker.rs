@@ -1,12 +1,7 @@
 use std::borrow::Borrow;
-use std::{future::Future, path::PathBuf, pin::Pin, sync::mpsc::Sender};
+use std::{future::Future, pin::Pin, sync::mpsc::Sender};
 
-use mcman_check::{report::check_targets, summary::CheckSummary};
-use mcman_ops::project::targets;
-use mcman_output::TaskReporter;
-use mcman_resolve::{
-    context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
-};
+use mcman_resolve::context::AppContext;
 use tokio::{
     runtime,
     sync::mpsc::UnboundedReceiver,
@@ -107,36 +102,4 @@ pub fn serve(
 
 pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
     command(ctx.clone()).await
-}
-
-pub(crate) async fn build_target(
-    ctx: &AppContext,
-    manifest: PathBuf,
-    target: String,
-) -> miette::Result<()> {
-    let project = Project::load(manifest).await?;
-    let selection = TargetSelection::from_names(vec![target]);
-
-    targets::build(
-        ctx,
-        &project,
-        &selection,
-        &LockfileReuse::Prefer,
-        &TaskReporter::silent(),
-    )
-    .await
-    .map(drop)
-}
-
-pub(crate) async fn check_targets_of(
-    ctx: &AppContext,
-    manifest: PathBuf,
-) -> miette::Result<(CheckSummary, Option<String>)> {
-    let project = Project::load(manifest).await?;
-    let selection = TargetSelection::All;
-    let report = check_targets(ctx, &project, &selection, &TaskReporter::silent()).await?;
-    let summary = CheckSummary::of(&report.targets);
-    let problem = report.broken.into_all_errors().err().map(message);
-
-    Ok((summary, problem))
 }

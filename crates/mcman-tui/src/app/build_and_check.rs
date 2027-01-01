@@ -1,12 +1,19 @@
-use mcman_check::summary::CheckSummary;
+use std::path::PathBuf;
+
+use mcman_check::{report::check_targets, summary::CheckSummary};
 use mcman_edit::Entry;
 use mcman_editing::lock::{locked_versions, LockedVersions};
+use mcman_ops::project::targets;
+use mcman_output::TaskReporter;
+use mcman_resolve::{
+    context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
+};
 
 use crate::{
     app::{commands::Screen, App, FindingsPage, Page},
     icons::Icon,
     view::text::TextScroll,
-    worker::{build_target, check_targets_of, message},
+    worker::message,
 };
 
 pub(crate) enum AfterSaving {
@@ -63,7 +70,11 @@ impl App {
         let name = target.name.clone();
         let wanted = name.clone();
         self.jobs.ask_then(
-            move |ctx| async move { build_target(&ctx, manifest, wanted).await.map_err(message) },
+            move |ctx| async move {
+                load_and_build(&ctx, manifest, wanted)
+                    .await
+                    .map_err(message)
+            },
             move |app, built| app.built(&name, built),
         );
     }
@@ -87,7 +98,7 @@ impl App {
         self.jobs.busy = Some("checking");
         let manifest = self.pack.file_path().to_owned();
         self.jobs.ask_then(
-            move |ctx| async move { check_targets_of(&ctx, manifest).await.map_err(message) },
+            move |ctx| async move { load_and_check(&ctx, manifest).await.map_err(message) },
             App::checked,
         );
     }
@@ -133,4 +144,32 @@ impl App {
             .entry(self)
             .filter(|entry| entry.target().is_some() && self.pack.document.manifest().is_some())
     }
+}
+
+async fn load_and_build(ctx: &AppContext, manifest: PathBuf, target: String) -> miette::Result<()> {
+    let project = Project::load(manifest).await?;
+    let selection = TargetSelection::from_names(vec![target]);
+
+    targets::build(
+        ctx,
+        &project,
+        &selection,
+        &LockfileReuse::Prefer,
+        &TaskReporter::silent(),
+    )
+    .await
+    .map(drop)
+}
+
+async fn load_and_check(
+    ctx: &AppContext,
+    manifest: PathBuf,
+) -> miette::Result<(CheckSummary, Option<String>)> {
+    let project = Project::load(manifest).await?;
+    let selection = TargetSelection::All;
+    let report = check_targets(ctx, &project, &selection, &TaskReporter::silent()).await?;
+    let summary = CheckSummary::of(&report.targets);
+    let problem = report.broken.into_all_errors().err().map(message);
+
+    Ok((summary, problem))
 }
