@@ -7,7 +7,8 @@ use crate::{
         after_icon, below, bold, column,
         play::{
             chooser::chooser_parts,
-            parts::{draw_part, problem_rows, Part},
+            drawing::draw_part,
+            parts::{problem_rows, Part},
             session::session_parts,
         },
     },
@@ -15,6 +16,7 @@ use crate::{
 
 mod changes;
 mod chooser;
+mod drawing;
 mod parts;
 mod session;
 
