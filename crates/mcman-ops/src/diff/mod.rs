@@ -5,6 +5,7 @@ use mcman_model::{
 
 pub mod addon;
 pub mod files;
+mod identity;
 pub mod platform;
 pub mod revision;
 

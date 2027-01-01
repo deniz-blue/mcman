@@ -1,6 +1,9 @@
 use mcman_io::{checksum::Checksums, relative_path::RelativePath};
 use mcman_model::{
-    addons::{hangar::HangarAddon, install::InstallKind, AddonSource},
+    addons::{
+        curseforge::CurseForgeAddon, hangar::HangarAddon, install::InstallKind,
+        modrinth::ModrinthAddon, AddonSource,
+    },
     lockfile::LockedTarget,
     package::{
         source::{download::Download, PinnedInput},
@@ -9,7 +12,7 @@ use mcman_model::{
 };
 use mcman_types::Side;
 
-use crate::diff::{ChangeInTargets, Compared};
+use crate::diff::{identity::AddonIdentity, ChangeInTargets, Compared};
 use mcman_resolve::{
     downloads::PackageDownloads,
     file_name::{differing_parts, FileName},
@@ -28,12 +31,6 @@ pub struct AddonState {
     file_names: Vec<String>,
     aliases: Vec<String>,
     contents: Vec<AddonContent>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct AddonIdentity {
-    kind: &'static str,
-    key: String,
 }
 
 #[derive(Clone, Debug)]
@@ -161,7 +158,7 @@ impl AddonState {
             .display_name
             .clone()
             .or_else(|| title_of(&downloads, declared))
-            .unwrap_or_else(|| identity.key.clone());
+            .unwrap_or_default();
 
         Some(Self {
             version: downloads.version(declared),
@@ -209,7 +206,7 @@ impl AddonState {
             let name = declared.resolved.name.clone();
 
             Some(AddonState {
-                identity: identity("package", &name),
+                identity: AddonIdentity::Package(name.clone()),
                 aliases: vec![normalized(&name)],
                 title: declared.packages[0]
                     .meta
@@ -231,7 +228,10 @@ impl AddonState {
         let title = format!("Files bundled in {pack_name}");
 
         Self {
-            identity: identity("bundled", format!("{pack} {}", package.meta.side)),
+            identity: AddonIdentity::Bundled {
+                pack: pack.to_owned(),
+                side: package.meta.side,
+            },
             aliases: Vec::new(),
             title,
             version: None,
@@ -337,21 +337,30 @@ fn identity_of(
     downloads: &PackageDownloads<'_>,
     declared: Option<&AddonSource>,
 ) -> (AddonIdentity, &'static str) {
-    let project_in_name = downloads.project_in_name.as_deref();
-    if let Some(origin) = downloads.modrinth() {
-        return (identity("modrinth", &origin.project_id), "Modrinth");
-    }
-    if let Some(origin) = downloads.curseforge() {
-        let project = origin.project_id.to_string();
-        return (identity("curseforge", project), "CurseForge");
-    }
+    let file = downloads.project_in_name.as_deref().unwrap_or_default();
+    let on_modrinth = downloads
+        .modrinth()
+        .map(|origin| AddonSource::Modrinth(ModrinthAddon::new(origin.project_id.clone(), None)));
+    let from_the_lock = on_modrinth.or_else(|| {
+        downloads.curseforge().map(|origin| {
+            AddonSource::CurseForge(CurseForgeAddon {
+                project: origin.project_id.to_string(),
+                version: None,
+                channel: None,
+            })
+        })
+    });
+    let found = from_the_lock
+        .as_ref()
+        .or(downloads.source_in_url.as_ref())
+        .or(declared);
 
-    match downloads.source_in_url.as_ref().or(declared) {
+    match found {
         Some(source) => (
-            identity_of_source(source, project_in_name),
+            AddonIdentity::of_source(source, file),
             source.kind().source_name(),
         ),
-        None => (identity("file", project_in_name.unwrap_or_default()), "URL"),
+        None => (AddonIdentity::File(file.to_owned()), "URL"),
     }
 }
 
@@ -414,55 +423,12 @@ fn contents_of(packages: &[ResolvedPackage]) -> Vec<AddonContent> {
         .collect()
 }
 
-fn identity(kind: &'static str, key: impl Into<String>) -> AddonIdentity {
-    AddonIdentity {
-        kind,
-        key: key.into(),
-    }
-}
-
-fn identity_of_source(source: &AddonSource, project_in_name: Option<&str>) -> AddonIdentity {
-    let file = project_in_name.unwrap_or_default();
-
-    match source {
-        AddonSource::Modrinth(addon) => identity("modrinth", &addon.id),
-        AddonSource::CurseForge(addon) => identity("curseforge", &addon.project),
-        AddonSource::Hangar(addon) => identity("hangar", addon.project.to_lowercase()),
-        AddonSource::Spigot(addon) => identity("spigot", &addon.resource),
-        AddonSource::GitHub(addon) => identity(
-            "github",
-            format!("{} {file}", addon.repository.to_string().to_lowercase()),
-        ),
-        AddonSource::Maven(addon) => identity(
-            "maven",
-            format!(
-                "{}:{}:{}",
-                addon.group,
-                addon.artifact,
-                addon.classifier.as_deref().unwrap_or_default()
-            ),
-        ),
-        AddonSource::Jenkins(addon) => {
-            identity("jenkins", format!("{} {} {file}", addon.url, addon.job))
-        }
-        AddonSource::PaperMc(addon) => identity("papermc", &addon.project),
-        AddonSource::Fabric(addon) => identity("fabric", addon.install.name()),
-        AddonSource::NeoForge(addon) => identity("neoforge", addon.install.name()),
-        AddonSource::Forge(addon) => identity("forge", addon.install.name()),
-        AddonSource::BuildTools(_) => identity("buildtools", "server"),
-        AddonSource::Git(addon) => identity("git", format!("{} {}", addon.url, addon.path)),
-        AddonSource::Download(_) | AddonSource::File(_) | AddonSource::Folder(_) => {
-            identity("file", file)
-        }
-    }
-}
-
 fn title_of_source(source: &AddonSource) -> Option<String> {
     match source {
-        AddonSource::Modrinth(addon) => Some(addon.id.clone()),
-        AddonSource::CurseForge(addon) => Some(addon.project.clone()),
-        AddonSource::Hangar(addon) => Some(addon.project.clone()),
-        AddonSource::Spigot(addon) => Some(addon.resource.clone()),
+        AddonSource::Modrinth(_)
+        | AddonSource::CurseForge(_)
+        | AddonSource::Hangar(_)
+        | AddonSource::Spigot(_) => Some(source.name()),
         AddonSource::GitHub(addon) => Some(addon.repository.name().to_owned()),
         AddonSource::Maven(addon) => Some(FileName::read(&addon.artifact).project.to_owned()),
         AddonSource::Jenkins(addon) => addon.job.rsplit('/').next().map(str::to_owned),

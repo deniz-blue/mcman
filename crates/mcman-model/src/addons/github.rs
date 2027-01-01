@@ -48,6 +48,13 @@ impl RepositoryName {
     pub fn name(&self) -> &str {
         &self.name
     }
+
+    pub fn to_lowercase(&self) -> Self {
+        Self {
+            owner: self.owner.to_lowercase(),
+            name: self.name.to_lowercase(),
+        }
+    }
 }
 
 impl FromStr for RepositoryName {
