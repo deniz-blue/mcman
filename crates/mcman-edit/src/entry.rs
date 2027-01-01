@@ -13,7 +13,7 @@ use mcman_model::{
         version_request::VersionRequest,
         Addon, AddonKind, AddonMeta, AddonSource,
     },
-    manifest::{Directory, Line, PackageSelection, Target},
+    manifest::{Directory, Line, PackageSelection, Target, TargetType},
     package::build::PackageBuild,
     platform::PlatformKind,
     version::exact_version,
@@ -214,6 +214,11 @@ impl Entry {
         Some(target)
     }
 
+    pub fn is_a_client_target(&self) -> bool {
+        self.target()
+            .is_some_and(|target| target.kind == TargetType::Client)
+    }
+
     pub fn is_an_addon(&self) -> bool {
         matches!(self.item, Item::Addon(_) | Item::File)
     }
@@ -386,6 +391,16 @@ impl Entry {
 
     pub fn find<'a>(entries: &'a [Entry], id: &EntryId) -> Option<&'a Entry> {
         Entry::walk(entries).find(|entry| entry.id == *id)
+    }
+
+    pub fn target_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
+        Entry::walk(entries).find(|entry| entry.target().is_some() && entry.name == name)
+    }
+
+    pub fn addon_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
+        Entry::walk(entries).find(|entry| {
+            entry.addon_item().is_some() && !entry.is_copied_folder() && entry.name == name
+        })
     }
 
     pub fn holder_of(entries: &[Entry], id: &EntryId) -> Option<EntryId> {

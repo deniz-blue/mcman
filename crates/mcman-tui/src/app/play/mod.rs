@@ -7,7 +7,6 @@ use mcman_check::summary::CheckSummary;
 use mcman_edit::{Entry, EntryId};
 use mcman_editing::{lock::LockedVersions, open::OpenPack};
 use mcman_mmc::{Launcher, LauncherPlaces, LAUNCHER_QUIET_LIMIT};
-use mcman_model::manifest::TargetType;
 use mcman_ops::play::{
     own_files::OwnFilesAnswer, ListedInstance, PlayAnswers, PlayOutcome, PlayTarget,
 };
@@ -89,26 +88,6 @@ pub(crate) enum AfterSaving {
     Check,
 }
 
-pub(crate) fn is_a_target(entry: &Entry) -> bool {
-    entry.target().is_some()
-}
-
-pub(crate) fn is_a_client_target(entry: &Entry) -> bool {
-    entry
-        .target()
-        .is_some_and(|target| target.kind == TargetType::Client)
-}
-
-fn target_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
-    Entry::walk(entries).find(|entry| is_a_target(entry) && entry.name == name)
-}
-
-pub(crate) fn addon_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
-    Entry::walk(entries).find(|entry| {
-        entry.addon_item().is_some() && !entry.is_copied_folder() && entry.name == name
-    })
-}
-
 impl App {
     pub fn with_launcher_places(mut self, places: LauncherPlaces) -> Self {
         self.launcher_search.places = places;
@@ -173,7 +152,7 @@ impl App {
             AfterSaving::Check => return self.check_the_pack(),
             AfterSaving::Play(name) | AfterSaving::Build(name) => name,
         };
-        let Some(target) = target_named(&self.pack.entries, name).cloned() else {
+        let Some(target) = Entry::target_named(&self.pack.entries, name).cloned() else {
             return;
         };
         self.reveal(&target.id);
@@ -715,7 +694,7 @@ impl App {
             AfterReload::Stays => true,
             AfterReload::Closes => false,
             AfterReload::FollowsTarget { name, entry } => {
-                let Some(target) = target_named(&self.pack.entries, name) else {
+                let Some(target) = Entry::target_named(&self.pack.entries, name) else {
                     return false;
                 };
                 *entry = target.id.clone();
@@ -745,7 +724,7 @@ impl App {
     }
 
     pub(crate) fn play(&mut self, screen: Screen) {
-        if let Some(target) = self.target_of(screen).filter(is_a_client_target) {
+        if let Some(target) = self.target_of(screen).filter(Entry::is_a_client_target) {
             self.open_play(&target);
         }
     }
@@ -759,7 +738,7 @@ impl App {
     pub(crate) fn target_of(&self, screen: Screen) -> Option<Entry> {
         screen
             .entry(self)
-            .filter(|entry| is_a_target(entry) && self.pack.document.manifest().is_some())
+            .filter(|entry| entry.target().is_some() && self.pack.document.manifest().is_some())
     }
 }
 

@@ -3,8 +3,8 @@ use mcman_model::addons::AddonKind;
 use mcman_model::manifest::Line;
 
 use crate::app::{
-    disk_path as path_of, entry_page::reached::summary_of_what_it_gets, is_a_client_target,
-    pack::KnownPack, pages::DestinationPage, project_of,
+    disk_path as path_of, entry_page::reached::summary_of_what_it_gets, pack::KnownPack,
+    pages::DestinationPage, project_of,
 };
 
 const CHECKSUMS: [&str; 3] = ["sha1", "sha256", "sha512"];
@@ -164,7 +164,7 @@ impl PageParts {
         if pack.document.manifest().is_some() {
             parts
                 .buttons
-                .extend(is_a_client_target(target).then_some(PageRow::Play));
+                .extend(target.is_a_client_target().then_some(PageRow::Play));
             parts.buttons.push(PageRow::Build);
         }
         let reached = pack.reached_by_target(&target.id);

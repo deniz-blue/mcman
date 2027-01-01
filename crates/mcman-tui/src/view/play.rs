@@ -1,5 +1,6 @@
 use std::time::SystemTime;
 
+use mcman_edit::Entry;
 use mcman_io::relative_path::RelativePath;
 use mcman_mmc::{Instance, LauncherKind};
 use mcman_model::addons::AddonKind;
@@ -18,10 +19,7 @@ use tui_input::Input;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{
-        addon_named, App, ChoiceRow, Chooser, Game, PlayAction, PlayFocus, PlaySession, PlayView,
-        Question,
-    },
+    app::{App, ChoiceRow, Chooser, Game, PlayAction, PlayFocus, PlaySession, PlayView, Question},
     hits::ClickTarget,
     icons::{Icon, IconSet},
     view::{
@@ -359,7 +357,7 @@ fn kind_of_the_mod(app: &App, change: &Change) -> Option<AddonKind> {
             Some(added.source.kind())
         }
         PullAction::SetVersion { entry, .. } | PullAction::Remove { entry, .. } => {
-            addon_named(&app.pack.entries, &entry.name)?.addon_kind()
+            Entry::addon_named(&app.pack.entries, &entry.name)?.addon_kind()
         }
         PullAction::CopyToProject { .. } | PullAction::ByHand { .. } => None,
     }

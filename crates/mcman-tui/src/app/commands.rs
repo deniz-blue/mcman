@@ -4,7 +4,7 @@ use mcman_edit::Entry;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::{
-    app::{is_a_client_target, App, DestinationPage, HelpPage, Page, SettingsPage},
+    app::{App, DestinationPage, HelpPage, Page, SettingsPage},
     icons::Icon,
     worker::WorkerRequest,
 };
@@ -299,7 +299,7 @@ pub(crate) const PLAY: UserCommand = UserCommand::new(
     &[Shortcut::letter("p", 'p')],
     |app, screen| {
         app.target_of(screen)
-            .is_some_and(|target| is_a_client_target(&target))
+            .is_some_and(|target| target.is_a_client_target())
     },
     App::play,
 );
