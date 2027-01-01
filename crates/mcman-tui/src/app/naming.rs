@@ -59,6 +59,10 @@ impl Naming {
         found
     }
 
+    fn suggested_path(&self, at: usize) -> Option<String> {
+        self.suggestions().get(at).map(|folder| folder.path.clone())
+    }
+
     pub fn hint(&self) -> &str {
         let location = match self.node {
             "include" => "path or URL",
@@ -86,12 +90,10 @@ impl Naming {
     }
 
     fn name(&self) -> Option<String> {
-        let suggestions = self.suggestions();
-        let highlighted = self.highlighted().and_then(|at| suggestions.get(at));
         let typed = self.typed();
 
-        highlighted
-            .map(|folder| folder.path.clone())
+        self.highlighted()
+            .and_then(|at| self.suggested_path(at))
             .or_else(|| (!typed.is_empty()).then(|| typed.to_owned()))
             .or_else(|| self.when_empty.clone())
     }
@@ -159,10 +161,7 @@ impl App {
                 naming.moved_to = Some(next);
             }
             KeyCode::Tab => {
-                let completed = naming
-                    .suggestions()
-                    .get(naming.highlighted().unwrap_or(0))
-                    .map(|folder| folder.path.clone());
+                let completed = naming.suggested_path(naming.highlighted().unwrap_or(0));
                 if let Some(path) = completed {
                     naming.input = Input::new(path);
                     naming.moved_to = None;
@@ -173,12 +172,9 @@ impl App {
     }
 
     pub(crate) fn create_suggested(&mut self, index: usize) {
-        let path = self.naming().and_then(|naming| {
-            naming
-                .suggestions()
-                .get(index)
-                .map(|folder| folder.path.clone())
-        });
+        let path = self
+            .naming()
+            .and_then(|naming| naming.suggested_path(index));
         if let Some(path) = path {
             self.write_name(&path);
         }
