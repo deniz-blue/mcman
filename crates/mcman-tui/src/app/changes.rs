@@ -1,20 +1,16 @@
 use std::{
-    collections::{hash_map::Entry as Slot, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     path::Path,
 };
 
 use mcman_edit::{kdl::KdlPack, Edit, Entry, EntryId, PackDocument, ReleaseFile};
 use mcman_kdl::DecodeError;
-use mcman_model::addons::{modrinth::ModrinthAddon, AddonMeta};
+use mcman_model::addons::AddonMeta;
 
 use crate::{
-    app::{
-        commands::Screen, contents_summary, looked_up::Lookup, App, Page, PageRow, SideOf,
-        SideSetting,
-    },
+    app::{commands::Screen, contents_summary, App, Page, PageRow, SideOf, SideSetting},
     file_preview::PreviewedFile,
     icons::Icon,
-    worker::WorkerRequest,
 };
 
 impl App {
@@ -36,36 +32,6 @@ impl App {
         if let Some(problem) = problem {
             self.ui.complain(problem);
         }
-    }
-
-    pub(crate) fn look_up(&mut self) {
-        self.jobs.ask(WorkerRequest::LookUp {
-            header: self.pack.header.clone(),
-            entries: self.pack.entries.clone(),
-        });
-    }
-
-    pub(crate) fn identify_files(&mut self) {
-        self.pack
-            .document
-            .identify_files(&self.pack.looked_up.identified);
-        let mut hashes = self.pack.document.hashes_to_identify();
-        hashes.retain(|hash| self.pack.looked_up.asked_to_identify.insert(hash.clone()));
-
-        if !hashes.is_empty() {
-            self.jobs.ask(WorkerRequest::IdentifyFiles(hashes));
-        }
-    }
-
-    pub(crate) fn files_identified(&mut self, found: HashMap<String, ModrinthAddon>) {
-        self.pack.looked_up.identified.extend(found);
-        self.pack
-            .document
-            .identify_files(&self.pack.looked_up.identified);
-        for (document, _) in &mut self.pack.history {
-            document.identify_files(&self.pack.looked_up.identified);
-        }
-        self.reread();
     }
 
     pub(crate) fn edit(&mut self, edit: &Edit) -> Option<EntryId> {
@@ -117,25 +83,6 @@ impl App {
             self.look_up();
         }
         self.describe_new_rows();
-    }
-
-    pub(crate) fn describe_new_rows(&mut self) {
-        let mut new = Vec::new();
-        for addon in Entry::walk(&self.pack.entries).filter_map(Entry::addon) {
-            if let Slot::Vacant(slot) = self.pack.looked_up.descriptions.entry(addon.project_only())
-            {
-                slot.insert(None);
-                new.push(addon.clone());
-            }
-        }
-        let asked = new
-            .iter()
-            .map(|addon| (addon.project_only(), Lookup::WithTheRows));
-        self.pack.looked_up.lookups.extend(asked);
-
-        if !new.is_empty() {
-            self.jobs.ask(WorkerRequest::DescribeRows(new));
-        }
     }
 
     pub(crate) fn undo(&mut self) {

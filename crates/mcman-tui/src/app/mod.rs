@@ -28,6 +28,7 @@ mod entry_page;
 mod jobs;
 mod keys;
 mod looked_up;
+mod looking_up;
 mod mouse;
 mod movement;
 mod new_node;

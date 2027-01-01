@@ -1,18 +1,11 @@
 use std::borrow::Borrow;
-use std::{collections::HashMap, future::Future, path::PathBuf, pin::Pin, sync::mpsc::Sender};
+use std::{future::Future, path::PathBuf, pin::Pin, sync::mpsc::Sender};
 
 use mcman_check::{report::check_targets, summary::CheckSummary};
-use mcman_edit::{Entry, PackHeader};
-use mcman_editing::{
-    describe::{self, listed_addons, Descriptions},
-    lookup::{look_up, VersionsByEntry},
-};
-use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::project::targets;
 use mcman_output::TaskReporter;
 use mcman_resolve::{
-    context::AppContext, modrinth_versions::identify_files, project::Project, reuse::LockfileReuse,
-    selection::TargetSelection,
+    context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
 };
 use tokio::{
     runtime,
@@ -30,13 +23,6 @@ pub type Change = Box<dyn FnOnce(&mut App) + Send>;
 
 pub enum WorkerRequest {
     Run(Job),
-    LookUp {
-        header: PackHeader,
-        entries: Vec<Entry>,
-    },
-    IdentifyFiles(Vec<String>),
-    DescribeRows(Vec<AddonSource>),
-    DescribeOpened(Box<AddonSource>),
     Play(Box<PlayCommand>),
 }
 
@@ -52,9 +38,6 @@ impl PlayCommand {
 pub enum Reply {
     Delivered,
     Apply(Change),
-    LookedUp(Result<VersionsByEntry, String>),
-    FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
-    Described(Descriptions),
     Play(u64, PlayReply),
     Crashed(String),
 }
@@ -143,16 +126,6 @@ pub fn serve(
 pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
     match command {
         WorkerRequest::Run(job) => job(ctx.clone()).await,
-        WorkerRequest::LookUp { header, entries } => {
-            Reply::LookedUp(look_up(ctx, &header, &entries).await.map_err(message))
-        }
-        WorkerRequest::IdentifyFiles(hashes) => {
-            Reply::FilesIdentified(identify_files(ctx, &hashes).await.map_err(message))
-        }
-        WorkerRequest::DescribeRows(addons) => Reply::Described(listed_addons(ctx, &addons).await),
-        WorkerRequest::DescribeOpened(addon) => {
-            Reply::Described(describe::all(ctx, std::slice::from_ref(&*addon)).await)
-        }
         WorkerRequest::Play(command) => command.answer(ctx).await,
     }
 }

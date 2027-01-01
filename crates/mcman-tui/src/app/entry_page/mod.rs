@@ -28,7 +28,6 @@ use crate::{
         entry_page,
         footer::{command_hints, Hints},
     },
-    worker::WorkerRequest,
 };
 
 pub struct Typing {
@@ -67,8 +66,7 @@ impl App {
                 .looked_up
                 .lookups
                 .insert(addon.project_only(), Lookup::OfTheOpened);
-            self.jobs
-                .ask(WorkerRequest::DescribeOpened(Box::new(addon)));
+            self.describe_in_full(addon);
         }
     }
 

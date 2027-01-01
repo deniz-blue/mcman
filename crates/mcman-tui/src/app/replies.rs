@@ -19,21 +19,6 @@ impl App {
                     "that failed unexpectedly, your changes are still here: {message}"
                 ));
             }
-            Reply::LookedUp(Ok(projects)) => {
-                self.pack.looked_up.versions.extend(projects);
-                self.redraw_disk();
-            }
-            Reply::LookedUp(Err(error)) | Reply::FilesIdentified(Err(error)) => {
-                self.ui.complain(error);
-            }
-            Reply::FilesIdentified(Ok(found)) => self.files_identified(found),
-            Reply::Described(descriptions) => {
-                for key in descriptions.keys() {
-                    self.pack.looked_up.lookups.remove(key);
-                }
-                self.pack.looked_up.descriptions.extend(descriptions);
-                self.redraw_disk();
-            }
             Reply::Play(generation, reply) => self.play_answered(generation, reply),
         }
     }
