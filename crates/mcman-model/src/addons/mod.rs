@@ -37,6 +37,7 @@ mod meta;
 pub mod modrinth;
 pub mod neoforge;
 pub mod papermc;
+mod project;
 pub mod spigot;
 pub mod version_request;
 mod web_address;

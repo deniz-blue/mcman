@@ -15,16 +15,20 @@ use crate::{
 };
 use mcman_resolve::{context::AppContext, modrinth_projects::fetch_projects};
 
-pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
+pub(super) async fn project_page(
+    ctx: &AppContext,
+    request: &PageRequest,
+    project: &str,
+) -> Result<ProjectPage> {
     let client = ctx.modrinth();
-    let id = ModrinthProjectId(request.project.clone());
+    let id = ModrinthProjectId(project.to_owned());
     let query = ModrinthVersionQuery {
         loaders: request.loaders.clone(),
         game_versions: request.minecraft.clone().into_iter().collect(),
         featured: None,
     };
     let (project, members, versions) = futures::join!(
-        details(&client, &request.project),
+        details(&client, project),
         client.members(&id),
         client.versions(&id, &query),
     );

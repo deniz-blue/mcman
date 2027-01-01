@@ -11,9 +11,13 @@ use crate::{
 };
 use mcman_resolve::context::AppContext;
 
-pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
+pub(super) async fn project_page(
+    ctx: &AppContext,
+    request: &PageRequest,
+    project: &str,
+) -> Result<ProjectPage> {
     let client = ctx.hangar();
-    let project = named(&client, &request.project).await?;
+    let project = named(&client, project).await?;
     let slug = &project.namespace.slug;
     let platform = platform_of(&request.loaders);
     let minecraft = request

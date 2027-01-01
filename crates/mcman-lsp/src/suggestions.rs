@@ -7,7 +7,7 @@ use mcman_editing::{
 };
 use mcman_kdl_lsp::{CompletionSite, Document, Suggestion, SuggestionKind};
 use mcman_model::{
-    addons::{AddonKind, AddonSource},
+    addons::{spigot::SpigotAddon, AddonKind, AddonSource},
     manifest::Manifest,
     platform::PlatformKind,
     project_kind::ProjectKind,
@@ -145,8 +145,10 @@ async fn spigot_versions(context: &AppContext, place: &CompletionSite) -> Vec<Su
         return Vec::new();
     };
     let request = PageRequest {
-        source: AddonKind::Spigot,
-        project: resource.text.clone(),
+        source: AddonSource::Spigot(SpigotAddon {
+            resource: resource.text.clone(),
+            version: None,
+        }),
         kind: ProjectKind::Plugin,
         loaders: Vec::new(),
         minecraft: None,

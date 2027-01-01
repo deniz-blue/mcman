@@ -10,12 +10,12 @@ use miette::{miette, Result};
 
 use crate::{addable::kind_label, describe::Support, releases::DatedRelease};
 use mcman_model::addons::AddonKind;
+use mcman_model::addons::AddonSource;
 use mcman_resolve::context::AppContext;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageRequest {
-    pub source: AddonKind,
-    pub project: String,
+    pub source: AddonSource,
     pub kind: ProjectKind,
     pub loaders: Vec<String>,
     pub minecraft: Option<String>,
@@ -89,13 +89,15 @@ pub enum Need {
 }
 
 pub async fn load(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
-    match request.source {
-        AddonKind::Modrinth => modrinth::project_page(ctx, request).await,
-        AddonKind::CurseForge => curseforge::project_page(ctx, request).await,
-        AddonKind::Hangar => hangar::project_page(ctx, request).await,
-        AddonKind::Spigot => spigot::project_page(ctx, request).await,
-        AddonKind::GitHub => github::project_page(ctx, request).await,
-        source => Err(miette!("there is no page for {}", kind_label(source))),
+    match &request.source {
+        AddonSource::Modrinth(addon) => modrinth::project_page(ctx, request, &addon.id).await,
+        AddonSource::CurseForge(addon) => {
+            curseforge::project_page(ctx, request, &addon.project).await
+        }
+        AddonSource::Hangar(addon) => hangar::project_page(ctx, request, &addon.project).await,
+        AddonSource::Spigot(addon) => spigot::project_page(ctx, &addon.resource).await,
+        AddonSource::GitHub(addon) => github::project_page(ctx, &addon.repository).await,
+        addon => Err(miette!("there is no page for {}", kind_label(addon.kind()))),
     }
 }
 

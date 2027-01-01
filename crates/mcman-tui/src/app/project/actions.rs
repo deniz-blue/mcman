@@ -55,7 +55,7 @@ impl App {
                 return self.open_listing(found.title, listing);
             }
         }
-        let source = view.request.source;
+        let source = view.request.source.kind();
         let Some((found, addon)) = Self::addition_of(view, picked) else {
             return;
         };

@@ -19,10 +19,14 @@ use mcman_resolve::{addon::curseforge::class_of, context::AppContext};
 const CHANGELOGS_FETCHED: usize = 10;
 const LOADERS: [&str; 4] = ["forge", "neoforge", "fabric", "quilt"];
 
-pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
+pub(super) async fn project_page(
+    ctx: &AppContext,
+    request: &PageRequest,
+    project: &str,
+) -> Result<ProjectPage> {
     let client = client(ctx)?;
     let section = class_of(request.kind);
-    let found = mod_named(&client, &request.project, section).await?;
+    let found = mod_named(&client, project, section).await?;
     let loader = loader_type(&request.loaders);
     let (description, files) = futures::join!(
         client.description(found.id),

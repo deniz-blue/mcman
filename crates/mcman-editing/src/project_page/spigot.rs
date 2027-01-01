@@ -5,7 +5,7 @@ use mcman_edit::ReleaseFile;
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
-    project_page::{PageLink, PageRelease, PageRequest, ProjectPage},
+    project_page::{PageLink, PageRelease, ProjectPage},
     releases::{DatedRelease, ListedChannel},
 };
 use mcman_resolve::{
@@ -24,11 +24,9 @@ pub(crate) fn date_of(seconds: i64) -> Option<String> {
     Some(moment.strftime("%Y-%m-%d").to_string())
 }
 
-pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
+pub(super) async fn project_page(ctx: &AppContext, project: &str) -> Result<ProjectPage> {
     let client = ctx.spiget();
-    let resource = find_resource(&client, &request.project)
-        .await
-        .into_diagnostic()?;
+    let resource = find_resource(&client, project).await.into_diagnostic()?;
     let author = async {
         match resource.author {
             Some(author) => client.author(author.id).await,

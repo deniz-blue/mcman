@@ -5,18 +5,17 @@ use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
     find::github::installable,
-    project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage},
+    project_page::{Licence, PageLink, PageRelease, ProjectPage},
     releases::{DatedRelease, ListedChannel},
 };
 use mcman_resolve::context::AppContext;
 
 const RELEASES_LISTED: usize = 30;
 
-pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
-    let named: RepositoryName = request.project.parse()?;
+pub(super) async fn project_page(ctx: &AppContext, named: &RepositoryName) -> Result<ProjectPage> {
     let (owner, name) = (named.owner(), named.name());
     let client = ctx.github();
-    let repository = repository(ctx, &named).await?;
+    let repository = repository(ctx, named).await?;
     let (readme, releases) =
         futures::join!(client.readme(owner, name), client.releases(owner, name));
     let releases = releases.into_diagnostic()?.unwrap_or_default();

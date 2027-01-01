@@ -3,7 +3,7 @@ mod body;
 mod keys;
 
 use mcman_editing::addable::kind_label;
-use mcman_model::addons::AddonKind;
+use mcman_model::addons::{github::GitHubAddon, AddonKind};
 use std::{rc::Rc, time::Instant};
 
 use mcman_edit::{Entry, EntryId, PackHeader};
@@ -85,31 +85,29 @@ pub(crate) fn bases_of(page: &ProjectPage) -> Bases {
     }
 }
 
-pub(crate) fn project_of(entry: &Entry) -> Option<(AddonKind, String)> {
-    Some(match entry.addon()? {
-        AddonSource::Modrinth(modrinth) => (AddonKind::Modrinth, modrinth.id.clone()),
-        AddonSource::CurseForge(addon) => (AddonKind::CurseForge, addon.project.clone()),
-        AddonSource::Hangar(_) => (AddonKind::Hangar, entry.name.clone()),
-        AddonSource::Spigot(_) => (AddonKind::Spigot, entry.name.clone()),
-        AddonSource::GitHub(_) => (AddonKind::GitHub, entry.name.clone()),
-        _ => return None,
-    })
+fn has_a_page(addon: &AddonSource) -> bool {
+    KINDS_WITH_A_PROJECT_PAGE.contains(&addon.kind())
 }
 
-fn project_of_result(found: &SearchResult) -> Option<(AddonKind, String)> {
-    Some(match &found.next_step {
-        NextStep::Add(addon) => match addon {
-            AddonSource::Modrinth(modrinth) => (AddonKind::Modrinth, modrinth.id.clone()),
-            AddonSource::CurseForge(found) => (AddonKind::CurseForge, found.project.clone()),
-            AddonSource::Hangar(hangar) => (AddonKind::Hangar, hangar.project.clone()),
-            AddonSource::Spigot(spigot) => (AddonKind::Spigot, spigot.resource.clone()),
-            _ => return None,
-        },
+pub(crate) fn project_of(entry: &Entry) -> Option<&AddonSource> {
+    entry.addon().filter(|addon| has_a_page(addon))
+}
+
+fn project_of_result(found: &SearchResult) -> Option<AddonSource> {
+    match &found.next_step {
+        NextStep::Add(AddonSource::GitHub(_)) => None,
+        NextStep::Add(addon) => Some(addon.clone()).filter(has_a_page),
         NextStep::Open(GitHubListing::Releases { repository }) => {
-            (AddonKind::GitHub, repository.to_string())
+            Some(AddonSource::GitHub(GitHubAddon {
+                repository: repository.clone(),
+                tag: None,
+                asset: None,
+            }))
         }
-        _ => return None,
-    })
+        NextStep::Open(GitHubListing::Assets { .. })
+        | NextStep::Type(_)
+        | NextStep::Download(_) => None,
+    }
 }
 
 impl ProjectView {
@@ -205,7 +203,7 @@ impl ProjectView {
 
 impl ProjectView {
     fn of_entry(pack: &KnownPack, entry: &Entry) -> Option<Self> {
-        let (source, project) = project_of(entry)?;
+        let addon = project_of(entry)?;
         let loader = entry
             .modrinth()
             .and_then(|modrinth| modrinth.loader.clone());
@@ -215,7 +213,7 @@ impl ProjectView {
             None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
         };
         let kind = ProjectKind::in_folder(&entry.folder, &header.loaders);
-        let request = page_request(source, project, kind, loaders, &header);
+        let request = page_request(addon, kind, loaders, &header);
         let mut view = Self::new(request, pack.looked_up.title(entry));
         view.opened_from = Some(entry.id.clone());
 
@@ -239,10 +237,10 @@ impl ProjectView {
     }
 
     fn is_of(&self, pack: &KnownPack, entry: &Entry, names: &[&str]) -> bool {
-        let source = self.request.source;
+        let source = self.request.source.kind();
         let written = project_of(entry)
-            .filter(|(own, _)| *own == source)
-            .map(|(_, project)| project);
+            .filter(|own| own.kind() == source)
+            .map(AddonSource::name);
         let looked_up = pack
             .looked_up
             .info(entry)
@@ -301,11 +299,11 @@ impl App {
     }
 
     pub(crate) fn view_of_result(&self, found: &SearchResult) -> Option<ProjectView> {
-        let (source, project) = project_of_result(found)?;
+        let addon = project_of_result(found)?;
         let header = self.header_here();
         let kind = self.kind_being_added();
         let loaders = kind.loaders(&header.loaders);
-        let request = page_request(source, project, kind, loaders, &header);
+        let request = page_request(&addon, kind, loaders, &header);
         let mut view = ProjectView::new(request, found.title.clone());
         view.found = Some(found.clone());
 
@@ -323,14 +321,13 @@ impl App {
     }
 
     pub(crate) fn open_page_of(&mut self, addon: &AddonSource) -> bool {
-        let source = addon.kind();
-        if !KINDS_WITH_A_PROJECT_PAGE.contains(&source) {
+        if !has_a_page(addon) {
             return false;
         }
         let header = self.header_here();
         let loaders = header.loaders.clone();
         let kind = self.kind_being_added();
-        let request = page_request(source, addon.name(), kind, loaders, &header);
+        let request = page_request(addon, kind, loaders, &header);
         let mut view = ProjectView::new(request, addon.name());
         view.wanted_version = addon.version().map(str::to_owned);
         self.open_project(view);
@@ -354,15 +351,13 @@ impl App {
 }
 
 fn page_request(
-    source: AddonKind,
-    project: String,
+    addon: &AddonSource,
     kind: ProjectKind,
     loaders: Vec<String>,
     header: &PackHeader,
 ) -> PageRequest {
     PageRequest {
-        source,
-        project,
+        source: addon.project_only(),
         kind,
         loaders,
         minecraft: header.minecraft().map(str::to_owned),
@@ -401,7 +396,7 @@ impl PageBehaviour for ProjectView {
 
     fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
         let name = match self.opened_from {
-            Some(_) => kind_label(self.request.source).to_owned(),
+            Some(_) => kind_label(self.request.source.kind()).to_owned(),
             None => self
                 .loaded()
                 .map_or(&self.title, |page| &page.title)
