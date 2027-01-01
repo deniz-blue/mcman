@@ -38,7 +38,6 @@ const CHANGE_DETAILS: u16 = 30;
 const CHECKBOX: u16 = 3;
 const NAME_OF_A_CHANGE: u16 = 6;
 const MOVED_IN: u16 = 4;
-const BUTTON_PADDING: u16 = 4;
 
 enum Drawn {
     Words(Text<'static>),
@@ -53,9 +52,8 @@ struct Cell {
 }
 
 struct PlayButton {
-    label: String,
+    face: ButtonFace,
     focus: PlayFocus,
-    is_selected: bool,
 }
 
 enum Part {
@@ -279,9 +277,11 @@ fn instance_row(app: &App, session: &PlaySession, width: u16) -> Part {
 fn buttons(session: &PlaySession, focuses: &[(PlayFocus, String)]) -> Part {
     let selected = session.selected();
     let buttons = focuses.iter().map(|(focus, label)| PlayButton {
-        label: label.clone(),
+        face: ButtonFace {
+            is_selected: selected.as_ref() == Some(focus),
+            ..label.clone().into()
+        },
         focus: focus.clone(),
-        is_selected: selected.as_ref() == Some(focus),
     });
 
     Part::Buttons(buttons.collect())
@@ -652,7 +652,7 @@ fn button_places(buttons: &[PlayButton], width: u16) -> Vec<(u16, u16)> {
     buttons
         .iter()
         .map(|button| {
-            let wide = button.label.width() as u16 + BUTTON_PADDING;
+            let wide = button.face.width();
             if x > 0 && x + wide > width {
                 (x, y) = (0, y + 2);
             }
@@ -688,7 +688,7 @@ fn height_of(part: &Part, width: u16) -> u16 {
 fn holds_the_selection(part: &Part) -> bool {
     match part {
         Part::Row { is_selected, .. } => *is_selected,
-        Part::Buttons(buttons) => buttons.iter().any(|button| button.is_selected),
+        Part::Buttons(buttons) => buttons.iter().any(|button| button.face.is_selected),
         Part::Gap | Part::Prompt(_) => false,
     }
 }
@@ -739,11 +739,7 @@ fn draw_buttons(
             continue;
         }
         let target = Some(ClickTarget::Play(one.focus));
-        let face = ButtonFace {
-            is_selected: one.is_selected,
-            ..one.label.clone().into()
-        };
-        face.draw(&mut app.ui, frame, at, target);
+        one.face.draw(&mut app.ui, frame, at, target);
     }
 }
 

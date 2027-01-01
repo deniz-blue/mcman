@@ -57,13 +57,19 @@ pub(crate) struct Button {
     pub pointer: Option<Position>,
 }
 
+impl ButtonFace {
+    pub(crate) fn width(&self) -> u16 {
+        u16::try_from(self.words.width())
+            .unwrap_or(u16::MAX)
+            .saturating_add(BUTTON_PADDING * 2)
+    }
+}
+
 impl Button {
     pub(crate) fn place(&self, area: Rect) -> Rect {
-        let width = self.face.words.width() as u16 + BUTTON_PADDING * 2;
-
         Rect {
             x: area.x + 1,
-            width: width.min(area.width.saturating_sub(1)),
+            width: self.face.width().min(area.width.saturating_sub(1)),
             ..area
         }
         .intersection(area)

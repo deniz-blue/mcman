@@ -150,7 +150,7 @@ impl Blocks<'_> {
     }
 
     fn button(&self, face: ButtonFace) -> PageBlock {
-        let natural = columns(face.words.width()) + BUTTON_PADDING * 2;
+        let natural = face.width();
         let width = natural.min(self.width.saturating_sub(EDGE));
         let inside = width.saturating_sub(BUTTON_PADDING * 2);
         let height = wrapped_rows(&wrapped(face.words.clone()), inside).max(1);
