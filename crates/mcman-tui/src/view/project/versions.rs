@@ -61,8 +61,8 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
 
 fn release_tail(app: &App, release: &PublishedRelease) -> String {
     let channel = match &release.channel {
-        ListedChannel::Release => String::new(),
-        channel => format!(" {channel}"),
+        None | Some(ListedChannel::Release) => String::new(),
+        Some(channel) => format!(" {channel}"),
     };
     let loaders = if app.pack.is_browsing() {
         format!("  {}", release.loaders.join(", "))
@@ -70,7 +70,9 @@ fn release_tail(app: &App, release: &PublishedRelease) -> String {
         String::new()
     };
 
-    format!("{}{channel}{loaders}", release.date)
+    let date = release.date.as_deref().unwrap_or_default();
+
+    format!("{date}{channel}{loaders}")
 }
 
 fn release_row(

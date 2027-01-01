@@ -44,7 +44,7 @@ impl DescribeAddon for SpigotAddon {
             .into_diagnostic()?;
 
         Ok(found.map(|version| PublishedRelease {
-            date: date_of(version.release_date).unwrap_or_default(),
+            date: date_of(version.release_date),
             file: ReleaseFile {
                 version_id: version.id.to_string(),
                 version_number: version.name,

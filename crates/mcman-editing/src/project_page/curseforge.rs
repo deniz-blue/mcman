@@ -11,7 +11,7 @@ use url::Url;
 use crate::{
     find::curseforge::{client, loader_type},
     project_page::{Need, PageLink, PageRequest, Picture, ProjectDependency, ProjectPage},
-    providers::{ListedChannel, PublishedProject, PublishedRelease},
+    providers::{day_of, ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::{addon::curseforge::class_of, context::AppContext};
 
@@ -176,8 +176,8 @@ fn releases(
                     url: file.download_url.clone().unwrap_or_default(),
                     ..ReleaseFile::default()
                 },
-                date: file.file_date.chars().take(10).collect(),
-                channel: file.release_type.try_into().unwrap_or(ListedChannel::Alpha),
+                date: day_of(&file.file_date),
+                channel: Some(file.release_type.try_into().unwrap_or(ListedChannel::Alpha)),
                 changelog: changelogs.next().unwrap_or_default(),
                 dependencies: dependencies.collect(),
                 minecraft: minecraft_versions_of(file),

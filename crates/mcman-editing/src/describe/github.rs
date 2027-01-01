@@ -8,7 +8,7 @@ use url::Url;
 use crate::{
     describe::DescribeAddon,
     project_page::github::repository,
-    providers::{ListedChannel, PublishedProject, PublishedRelease},
+    providers::{day_of, ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::context::AppContext;
 
@@ -26,12 +26,8 @@ impl From<GitHubRelease> for PublishedRelease {
                 version_number: release.tag_name,
                 ..ReleaseFile::default()
             },
-            channel,
-            date: release
-                .published_at
-                .iter()
-                .flat_map(|at| at.chars().take(10))
-                .collect(),
+            channel: Some(channel),
+            date: release.published_at.as_deref().and_then(day_of),
             changelog: release.body.unwrap_or_default(),
             page: release.html_url.and_then(|url| Url::parse(&url).ok()),
             ..Self::default()

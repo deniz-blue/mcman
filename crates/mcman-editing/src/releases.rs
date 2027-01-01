@@ -8,7 +8,7 @@ use miette::{IntoDiagnostic, Result};
 
 use mcman_resolve::{addon::modrinth::select_version, context::AppContext};
 
-use crate::providers::{ListedChannel, PublishedRelease};
+use crate::providers::{day_of, ListedChannel, PublishedRelease};
 
 impl TryFrom<ModrinthVersionType> for ListedChannel {
     type Error = ModrinthVersionType;
@@ -102,11 +102,13 @@ pub async fn release_taken(
 pub(super) fn listed_release(version: &ModrinthVersion) -> Option<PublishedRelease> {
     Some(PublishedRelease {
         file: release_of(version)?,
-        date: version.date_published.chars().take(10).collect(),
-        channel: version
-            .version_type
-            .try_into()
-            .unwrap_or(ListedChannel::Alpha),
+        date: day_of(&version.date_published),
+        channel: Some(
+            version
+                .version_type
+                .try_into()
+                .unwrap_or(ListedChannel::Alpha),
+        ),
         ..PublishedRelease::default()
     })
 }

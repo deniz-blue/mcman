@@ -151,7 +151,8 @@ impl ProjectView {
         let is_wanted = |release: &&PublishedRelease| {
             wanted.is_some_and(|wanted| release.file.is_written_as(wanted))
         };
-        let is_release = |release: &&PublishedRelease| release.channel == ListedChannel::Release;
+        let is_release =
+            |release: &&PublishedRelease| release.channel == Some(ListedChannel::Release);
 
         releases
             .iter()

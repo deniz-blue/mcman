@@ -9,7 +9,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     describe::DescribeAddon,
     find::curseforge::client,
-    providers::{PublishedProject, PublishedRelease},
+    providers::{day_of, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::context::AppContext;
 
@@ -21,8 +21,8 @@ impl From<CurseForgeFile> for PublishedRelease {
                 version_number: file.name().to_owned(),
                 ..ReleaseFile::default()
             },
-            channel: file.release_type.try_into().unwrap_or_default(),
-            date: file.file_date.chars().take(10).collect(),
+            channel: file.release_type.try_into().ok(),
+            date: day_of(&file.file_date),
             ..Self::default()
         }
     }

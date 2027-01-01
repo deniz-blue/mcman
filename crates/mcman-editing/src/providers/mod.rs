@@ -8,6 +8,10 @@ use crate::{
     project_page::{Licence, PageLink, Picture, ProjectDependency},
 };
 
+pub(crate) fn day_of(timestamp: &str) -> Option<String> {
+    Some(timestamp.chars().take(10).collect()).filter(|day: &String| !day.is_empty())
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PublishedProject {
     pub id: String,
@@ -33,8 +37,8 @@ pub struct PublishedProject {
 pub struct PublishedRelease {
     pub file: ReleaseFile,
     pub other_files: Vec<ReleaseFile>,
-    pub date: String,
-    pub channel: ListedChannel,
+    pub date: Option<String>,
+    pub channel: Option<ListedChannel>,
     pub page: Option<Url>,
     pub changelog: String,
     pub dependencies: Vec<ProjectDependency>,
@@ -42,10 +46,9 @@ pub struct PublishedRelease {
     pub loaders: Vec<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, strum::Display)]
+#[derive(Clone, Debug, PartialEq, Eq, strum::Display)]
 #[strum(serialize_all = "kebab-case")]
 pub enum ListedChannel {
-    #[default]
     Release,
     Beta,
     Alpha,

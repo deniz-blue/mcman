@@ -7,7 +7,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     describe::DescribeAddon,
     project_page::modrinth::support,
-    providers::{PublishedProject, PublishedRelease},
+    providers::{day_of, PublishedProject, PublishedRelease},
     releases::compatible_versions,
 };
 use mcman_resolve::context::AppContext;
@@ -37,8 +37,8 @@ impl From<ModrinthVersion> for PublishedRelease {
                 version_number: version.version_number,
                 ..ReleaseFile::default()
             },
-            channel: version.version_type.try_into().unwrap_or_default(),
-            date: version.date_published.chars().take(10).collect(),
+            channel: version.version_type.try_into().ok(),
+            date: day_of(&version.date_published),
             changelog: version.changelog.unwrap_or_default(),
             ..Self::default()
         }

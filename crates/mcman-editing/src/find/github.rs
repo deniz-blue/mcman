@@ -7,6 +7,7 @@ use mcman_model::addons::{
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS};
+use crate::providers::day_of;
 use mcman_resolve::context::AppContext;
 
 const CHECKSUM_FILES: [&str; 5] = [".asc", ".md5", ".sha1", ".sha256", ".sha512"];
@@ -146,11 +147,11 @@ fn listed(repository: &RepositoryName, releases: &[GitHubRelease]) -> Vec<Search
                     assets: asset_names(release),
                 }),
             };
-            let date: String = release
+            let date = release
                 .published_at
-                .iter()
-                .flat_map(|at| at.chars().take(10))
-                .collect();
+                .as_deref()
+                .and_then(day_of)
+                .unwrap_or_default();
             let channel = match (is_latest, release.prerelease) {
                 (true, _) => "  latest",
                 (_, true) => "  pre-release",

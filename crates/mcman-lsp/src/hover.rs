@@ -121,11 +121,16 @@ fn held_version(held: &PublishedRelease) -> String {
         Some(page) => format!("[`{number}`]({page})"),
         None => format!("`{number}`"),
     };
-    let channel = Some(&held.channel)
+    let channel = held
+        .channel
+        .as_ref()
         .filter(|channel| **channel != ListedChannel::Release)
         .map(ToString::to_string);
-    let date = Some(held.date.as_str()).filter(|date| !date.is_empty());
-    let about: Vec<&str> = channel.as_deref().into_iter().chain(date).collect();
+    let about: Vec<&str> = channel
+        .as_deref()
+        .into_iter()
+        .chain(held.date.as_deref())
+        .collect();
 
     if about.is_empty() {
         format!("on {name}")
@@ -142,8 +147,11 @@ fn version_line(
 ) -> String {
     let is_pinned =
         |found: &&PublishedRelease| pinned.is_some_and(|pinned| found.file.is_written_as(pinned));
-    let named =
-        |found: &PublishedRelease| format!("`{}` ({})", found.file.version_number, found.date);
+    let named = |found: &PublishedRelease| {
+        let date = found.date.as_deref().unwrap_or_default();
+
+        format!("`{}` ({date})", found.file.version_number)
+    };
 
     match (releases.iter().find(is_pinned), update) {
         (Some(held), Some(update)) => {

@@ -7,7 +7,7 @@ use url::Url;
 use crate::{
     find::github::installable,
     project_page::{Licence, PageLink, ProjectPage},
-    providers::{ListedChannel, PublishedProject, PublishedRelease},
+    providers::{day_of, ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::context::AppContext;
 
@@ -125,16 +125,12 @@ fn listed(release: &GitHubRelease) -> Option<PublishedRelease> {
 
     Some(PublishedRelease {
         file: first,
-        date: release
-            .published_at
-            .iter()
-            .flat_map(|at| at.chars().take(10))
-            .collect(),
-        channel: if release.prerelease {
+        date: release.published_at.as_deref().and_then(day_of),
+        channel: Some(if release.prerelease {
             ListedChannel::PreRelease
         } else {
             ListedChannel::Release
-        },
+        }),
         changelog: release.body.clone().unwrap_or_default(),
         other_files: files.collect(),
         ..PublishedRelease::default()

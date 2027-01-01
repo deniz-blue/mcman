@@ -6,7 +6,7 @@ use miette::{IntoDiagnostic, Result};
 
 use crate::{
     project_page::{PageLink, ProjectPage},
-    providers::{PublishedProject, PublishedRelease},
+    providers::{ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::{
     addon::spigot::{file_name, find_resource},
@@ -122,7 +122,8 @@ fn release(
             url,
             ..ReleaseFile::default()
         },
-        date: date_of(version.release_date).unwrap_or_default(),
+        date: date_of(version.release_date),
+        channel: Some(ListedChannel::Release),
         ..PublishedRelease::default()
     }
 }

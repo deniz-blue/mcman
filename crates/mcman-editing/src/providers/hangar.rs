@@ -12,7 +12,7 @@ use crate::{
     describe::DescribeAddon,
     find::{FindRequest, NextStep, SearchResult, RESULTS},
     project_page::{Licence, Need, PageLink, PageRequest, ProjectDependency, ProjectPage},
-    providers::{ListedChannel, PublishedProject, PublishedRelease},
+    providers::{day_of, ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::context::AppContext;
 
@@ -169,8 +169,8 @@ impl From<HangarVersion> for PublishedRelease {
                 version_number: version.name,
                 ..ReleaseFile::default()
             },
-            date: version.created_at.chars().take(10).collect(),
-            channel: channel.unwrap_or_default(),
+            date: day_of(&version.created_at),
+            channel: Some(channel.unwrap_or(ListedChannel::Release)),
             changelog: version.description.unwrap_or_default(),
             ..Self::default()
         }
@@ -195,10 +195,10 @@ fn release_on(platform: HangarPlatform, mut version: HangarVersion) -> Option<Pu
                 .unwrap_or_default(),
             ..release.file
         },
-        channel: match release.channel {
+        channel: release.channel.map(|channel| match channel {
             ListedChannel::Named(_) => ListedChannel::PreRelease,
             known => known,
-        },
+        }),
         minecraft: minecraft.unwrap_or_default(),
         loaders: vec![platform.name().to_lowercase()],
         dependencies: wanted
