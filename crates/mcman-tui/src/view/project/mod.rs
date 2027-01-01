@@ -3,9 +3,9 @@ mod button;
 mod gallery;
 mod header;
 mod links;
-mod lists;
 mod picture;
 mod tabs;
+mod versions;
 
 use mcman_editing::project_page::PageRelease;
 use ratatui::{
@@ -73,7 +73,7 @@ fn draw_tab(frame: &mut Frame, area: Rect, app: &mut App) {
     };
     match tab {
         Tab::About => about::draw(frame, area, app),
-        Tab::Versions => lists::versions(frame, area, app, 0),
+        Tab::Versions => versions::draw(frame, area, app, 0),
         Tab::Gallery => gallery::draw(frame, area, app),
         Tab::Links => links::draw(frame, area, app),
     }
@@ -97,7 +97,7 @@ pub fn draw_versions_alone(frame: &mut Frame, area: Rect, app: &mut App) {
             let status = Paragraph::new(status).wrap(Wrap { trim: true });
             frame.render_widget(status, column(area));
         }
-        None => lists::versions(frame, area, app, MARGIN),
+        None => versions::draw(frame, area, app, MARGIN),
     }
 }
 

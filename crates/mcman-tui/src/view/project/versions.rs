@@ -25,6 +25,16 @@ const MARKER_COLUMNS: usize = 3;
 
 type ReleaseRow = Vec<Line<'static>>;
 
+struct HeldVersion {
+    written_as: String,
+    style: Style,
+}
+
+struct VersionsAreas {
+    list: Rect,
+    changelog: Rect,
+}
+
 fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>) {
     let Some(view) = app.project() else {
         return;
@@ -67,14 +77,14 @@ fn release_tail(app: &App, release: &PageRelease) -> String {
 fn release_row(
     app: &App,
     release: &PageRelease,
-    held: Option<(&str, Style)>,
+    held: Option<&HeldVersion>,
     number_width: usize,
     width: u16,
 ) -> ReleaseRow {
     let number = &release.dated.release.version_number;
     let held_style = held
-        .filter(|(held, _)| release.dated.release.is_written_as(held))
-        .map(|(_, style)| style);
+        .filter(|held| release.dated.release.is_written_as(&held.written_as))
+        .map(|held| held.style);
     let marker = match (held_style, app.ui.icons()) {
         (Some(_), IconSet::Plain) => "*",
         (Some(_), _) => "●",
@@ -118,7 +128,7 @@ fn changelog(app: &App, text: &str, bases: &Bases, width: u16) -> Vec<Line<'stat
         .collect()
 }
 
-fn list_and_changelog(area: Rect, rows: &[ReleaseRow], room: u16) -> (Rect, Rect) {
+fn areas_of(area: Rect, rows: &[ReleaseRow], room: u16) -> VersionsAreas {
     if area.width >= SIDE_BY_SIDE_FROM {
         let widest = rows.iter().flatten().map(Line::width).max().unwrap_or(0) as u16 + 1;
         let columns = widest.min(room);
@@ -126,28 +136,29 @@ fn list_and_changelog(area: Rect, rows: &[ReleaseRow], room: u16) -> (Rect, Rect
             width: columns,
             ..area
         };
-        let log = Rect {
+        let changelog = Rect {
             x: area.x + columns + 2,
             width: area.width - columns - 2,
             ..area
         };
 
-        (list, log)
+        VersionsAreas { list, changelog }
     } else {
         let height = (rows.iter().map(Vec::len).sum::<usize>() as u16)
             .min(MOST_ROWS_ABOVE_THE_CHANGELOG)
             .min(area.height);
-        let log = Rect {
+        let changelog = Rect {
             y: area.y + (height + 1).min(area.height),
             height: area.height.saturating_sub(height + 1),
             ..area
         };
+        let list = Rect { height, ..area };
 
-        (Rect { height, ..area }, log)
+        VersionsAreas { list, changelog }
     }
 }
 
-pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: u16) {
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: u16) {
     let Some(view) = app.project() else {
         return;
     };
@@ -155,9 +166,10 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
         return;
     };
     let held = view.entry_shown(&app.pack).and_then(|entry| {
-        let version = app.pack.version_held(&entry)?;
-
-        Some((version, version_style(app, &entry)))
+        Some(HeldVersion {
+            written_as: app.pack.version_held(&entry)?,
+            style: version_style(app, &entry),
+        })
     });
     let number_width = page
         .releases
@@ -168,13 +180,7 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
     let rows_within = |width: u16| -> Vec<ReleaseRow> {
         page.releases
             .iter()
-            .map(|release| {
-                let held = held
-                    .as_ref()
-                    .map(|(number, style)| (number.as_str(), *style));
-
-                release_row(app, release, held, number_width, width)
-            })
+            .map(|release| release_row(app, release, held.as_ref(), number_width, width))
             .collect()
     };
     let is_side_by_side = area.width >= SIDE_BY_SIDE_FROM;
@@ -184,8 +190,8 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
         (false, _) => area.width,
     };
     let rows = rows_within(room);
-    let (list, log) = list_and_changelog(area, &rows, room);
-    let log = log.inner(Margin::new(changelog_margin, 0));
+    let areas = areas_of(area, &rows, room);
+    let log = areas.changelog.inner(Margin::new(changelog_margin, 0));
     let release = page.releases.get(view.version);
     let text = release
         .map(|release| release.changelog.clone())
@@ -199,7 +205,7 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
             [Line::styled(runs_on, app.ui.colors.accent), Line::default()],
         );
     }
-    draw_rows(frame, list, app, rows);
+    draw_rows(frame, areas.list, app, rows);
     if !log.is_empty() {
         frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), log);
     }
