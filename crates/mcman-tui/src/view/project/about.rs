@@ -11,9 +11,9 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{bases_of, App, LaidOutBody, ProjectView, ROWS_KEPT_FOR_A_LATE_PICTURE},
+    app::{App, LaidOutBody, ProjectView, ROWS_KEPT_FOR_A_LATE_PICTURE},
     hits::ClickTarget,
-    markdown::{self, BodyPicture, MarkdownBlock},
+    markdown::{self, Bases, BodyPicture, MarkdownBlock},
     pictures::{Held, PictureKey},
     view::{column::Visible, project::picture, wrapped_rows},
 };
@@ -96,7 +96,7 @@ pub fn laid_out(app: &mut App, width: u16) -> Option<Rc<[MarkdownBlock]>> {
     }
     let page = view.loaded()?;
     let blocks: Rc<[MarkdownBlock]> =
-        markdown::blocks(&page.body, &bases_of(page), width, &app.ui.colors).into();
+        markdown::blocks(&page.body, &Bases::of(page), width, &app.ui.colors).into();
     app.project_mut()?.laid_out = Some(LaidOutBody {
         for_width: width,
         blocks: Rc::clone(&blocks),

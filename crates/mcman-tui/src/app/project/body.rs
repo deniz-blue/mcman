@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use crate::{
-    app::{bases_of, App},
-    markdown,
+    app::App,
+    markdown::{self, Bases},
     pictures::{Fill, PictureKey},
     view::project::columns_of_the_body,
 };
@@ -44,7 +44,7 @@ impl App {
             return;
         };
         let wanted: Vec<PictureKey> = if self.ui.pictures.are_shown() {
-            markdown::pictures_in(&page.body, &bases_of(page))
+            markdown::pictures_in(&page.body, &Bases::of(page))
                 .into_iter()
                 .map(|picture| self.body_picture_key(&picture.url, picture.width))
                 .collect()

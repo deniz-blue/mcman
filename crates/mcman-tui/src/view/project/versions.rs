@@ -9,7 +9,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{bases_of, App, ProjectFocus},
+    app::{App, ProjectFocus},
     hits::ClickTarget,
     icons::IconSet,
     markdown::{self, Bases, MarkdownBlock},
@@ -196,7 +196,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: u16)
     let text = release
         .map(|release| release.changelog.clone())
         .unwrap_or_default();
-    let bases = bases_of(page);
+    let bases = Bases::of(page);
     let mut lines = changelog(app, &text, &bases, log.width);
     let runs_on = release.filter(|_| app.pack.is_browsing()).map(runs_on);
     if let Some(runs_on) = runs_on.filter(|words| !words.is_empty()) {

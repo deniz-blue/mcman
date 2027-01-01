@@ -4,6 +4,7 @@ use std::sync::{
 };
 
 use html2text::render::{TaggedLine, TextDecorator};
+use mcman_editing::project_page::ProjectPage;
 use url::Url;
 
 pub const HEADING: char = '\u{E000}';
@@ -27,6 +28,17 @@ pub enum Mark {
 pub struct Bases {
     pub links: Option<Url>,
     pub pictures: Option<Url>,
+}
+
+impl Bases {
+    pub fn of(page: &ProjectPage) -> Self {
+        let address = |written: &Option<String>| Url::parse(written.as_deref()?).ok();
+
+        Self {
+            links: address(&page.relative_links_from),
+            pictures: address(&page.relative_pictures_from),
+        }
+    }
 }
 
 pub fn from_base(base: Option<&Url>, address: &str) -> String {

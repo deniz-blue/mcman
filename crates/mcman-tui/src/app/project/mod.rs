@@ -14,7 +14,6 @@ use mcman_editing::{
 };
 use mcman_model::{addons::AddonSource, project_kind::ProjectKind};
 use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
-use url::Url;
 
 use crate::{
     app::{
@@ -27,7 +26,7 @@ use crate::{
         ui::Ui,
         App, Page,
     },
-    markdown::{Bases, MarkdownBlock},
+    markdown::MarkdownBlock,
     view::{
         footer::{project_hints, Hints},
         project,
@@ -79,15 +78,6 @@ pub struct ProjectView {
 pub struct LaidOutBody {
     pub for_width: u16,
     pub blocks: Rc<[MarkdownBlock]>,
-}
-
-pub(crate) fn bases_of(page: &ProjectPage) -> Bases {
-    let address = |written: &Option<String>| Url::parse(written.as_deref()?).ok();
-
-    Bases {
-        links: address(&page.relative_links_from),
-        pictures: address(&page.relative_pictures_from),
-    }
 }
 
 fn has_a_page(addon: &AddonSource) -> bool {
