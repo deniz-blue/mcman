@@ -38,7 +38,6 @@ impl App {
             Reply::Listed(folder, items) => self.listed(folder, items),
             Reply::Counted(folder, count) => self.pack.disk.counted(folder, count),
             Reply::Sized(file, size) => self.sized(file, size),
-            Reply::Downloaded(saved) => self.downloaded(saved),
             Reply::Play(generation, reply) => self.play_answered(generation, reply),
         }
     }

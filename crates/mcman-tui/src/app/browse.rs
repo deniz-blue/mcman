@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use mcman_edit::{kdl::KdlPack, ReleaseFile};
 use mcman_editing::{
+    download::download_release,
     find::{NextStep, SearchResult},
     lock::LockedVersions,
     open::OpenPack,
@@ -12,7 +13,7 @@ use mcman_ops::convert::pack_file::PackFile;
 use crate::{
     app::{AddFocus, App, ChoosePage, Page, Results},
     icons::Icon,
-    worker::WorkerRequest,
+    worker::message,
 };
 
 pub(crate) const DOWNLOADING: &str = "downloading";
@@ -96,10 +97,17 @@ impl App {
         }
         let folder = browsing.folder.clone();
         self.jobs.busy = Some(DOWNLOADING);
-        self.jobs.ask(WorkerRequest::Download { release, folder });
+        self.jobs.ask_then(
+            move |ctx| async move {
+                download_release(&ctx, &release, &folder)
+                    .await
+                    .map_err(message)
+            },
+            App::downloaded,
+        );
     }
 
-    pub(crate) fn downloaded(&mut self, saved: Result<PathBuf, String>) {
+    fn downloaded(&mut self, saved: Result<PathBuf, String>) {
         self.jobs.busy = None;
         match saved {
             Ok(path) => {

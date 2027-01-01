@@ -2,10 +2,9 @@ use std::borrow::Borrow;
 use std::{collections::HashMap, future::Future, path::PathBuf, pin::Pin, sync::mpsc::Sender};
 
 use mcman_check::{report::check_targets, summary::CheckSummary};
-use mcman_edit::{Entry, OnDisk, PackHeader, ReleaseFile};
+use mcman_edit::{Entry, OnDisk, PackHeader};
 use mcman_editing::{
     describe::{self, listed_addons, Descriptions},
-    download::download_release,
     lookup::{look_up, VersionsByEntry},
     picture::picture_bytes,
 };
@@ -49,10 +48,6 @@ pub enum WorkerRequest {
         painter: Painter,
     },
     Disk(DiskRead),
-    Download {
-        release: ReleaseFile,
-        folder: PathBuf,
-    },
     Play(Box<PlayCommand>),
 }
 
@@ -105,7 +100,6 @@ pub enum Reply {
     Listed(PathBuf, Result<Vec<OnDisk>, String>),
     Counted(PathBuf, Result<usize, String>),
     Sized(PathBuf, Result<u64, String>),
-    Downloaded(Result<PathBuf, String>),
     Play(u64, PlayReply),
     Crashed(String),
 }
@@ -209,10 +203,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
             Reply::Picture(key, painted)
         }
         WorkerRequest::Disk(read) => read.answer().await,
-        WorkerRequest::Download { release, folder } => {
-            let saved = download_release(ctx, &release, &folder).await;
-            Reply::Downloaded(saved.map_err(message))
-        }
         WorkerRequest::Play(command) => command.answer(ctx).await,
     }
 }
