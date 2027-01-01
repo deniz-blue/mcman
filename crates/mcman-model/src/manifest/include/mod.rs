@@ -14,7 +14,7 @@ use crate::{
 
 mod refused;
 
-use refused::{refuse_old_form, Misplaced};
+use refused::{refuse_old_form, refuse_source, Misplaced};
 
 const PACK_PATH: EntryDescription = EntryDescription::new(
     "path",
@@ -75,7 +75,7 @@ const INCLUDE_CHILDREN: &[ChildNode<Vec<Exclude>>] =
 
 impl KdlMaybeRead for Include {
     fn read_with(reader: &mut Reader) -> Option<Self> {
-        if refuse_old_form(reader) {
+        if refuse_old_form(reader) || refuse_source(reader) {
             return None;
         }
         let misplaced = Misplaced::claim(reader);

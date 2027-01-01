@@ -1,11 +1,11 @@
 use kdl::KdlNode;
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
-use mcman_kdl::{push_child, KdlNamedNode, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{push_child, KdlMaybeRead, KdlNamedNode, KdlVariant, KdlWrite, Reader};
 
 use crate::{
     addons::{
         curseforge::CurseForgeAddon, download::DownloadAddon, file::FileAddon, folder::FolderAddon,
-        git::GitAddon, Addon,
+        git::GitAddon, Addon, AddonKind, AddonSource, ADDON_TYPE,
     },
     lockfile::line_of,
     manifest::{Exclude, Include},
@@ -13,6 +13,37 @@ use crate::{
 
 const OLD_FORMATS: [&str; 3] = ["mrpack", "packwiz", "packweave"];
 const PATH: &str = "path";
+
+pub(super) fn refuse_source(reader: &mut Reader) -> bool {
+    let Some(named) = reader.upcoming_arguments().next() else {
+        return false;
+    };
+    let Some(kind) = AddonKind::ALL.iter().find(|kind| kind.type_name() == named) else {
+        let offered: Vec<&str> = AddonKind::ALL
+            .iter()
+            .filter(|kind| kind.gives_modpacks())
+            .map(|kind| kind.type_name())
+            .collect();
+        reader.unknown_type(ADDON_TYPE.name, named, &offered);
+
+        return true;
+    };
+    if kind.gives_modpacks() {
+        return false;
+    }
+
+    let errors_of_the_include = std::mem::take(reader.errors());
+    let source = AddonSource::read_with(reader);
+    *reader.errors() = errors_of_the_include;
+    let used = source.map_or_else(String::new, |source| {
+        let line = line_of(&source.to_kdl(Addon::NODE_NAME));
+
+        format!(", write:\n  {line}")
+    });
+    reader.reject(format!("`{named}` gives no modpacks{used}"));
+
+    true
+}
 
 pub(super) fn refuse_old_form(reader: &mut Reader) -> bool {
     let mut arguments = reader.upcoming_arguments();
@@ -140,13 +171,6 @@ impl Misplaced {
 
     pub(super) fn refuse(self, reader: &mut Reader, include: Include) -> Option<Include> {
         let source = include.source.type_name();
-        if !include.source.kind().gives_modpacks() {
-            let used = line_of(&include.source.to_kdl(Addon::NODE_NAME));
-            reader.reject(format!("`{source}` gives no modpacks, write:\n  {used}"));
-
-            return None;
-        }
-
         let mut reasons = Vec::new();
         if self.path {
             reasons.push(format!(

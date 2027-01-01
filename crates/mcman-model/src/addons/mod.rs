@@ -15,7 +15,7 @@ use url::Url;
 use crate::addons::{channel::Channel, version_request::VersionRequest};
 use crate::version::exact_version;
 
-const ADDON_TYPE: EntryDescription =
+pub(crate) const ADDON_TYPE: EntryDescription =
     EntryDescription::new("source", ValueKind::Variant, "where it comes from");
 
 #[macro_use]
