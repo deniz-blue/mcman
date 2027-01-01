@@ -14,7 +14,7 @@ use mcman_editing::{
     download::download_release,
     find::{self, open, FindRequest, GitHubListing, SearchResult},
     lock::{locked_versions, LockedVersions},
-    lookup::{look_up, Projects},
+    lookup::{look_up, VersionsByEntry},
     open::{open_pack, OpenPack},
     picture::picture_bytes,
     platform_versions::{self, PlatformVersion},
@@ -183,7 +183,7 @@ impl ManifestCommand {
 }
 
 pub enum Reply {
-    LookedUp(Result<Projects, String>),
+    LookedUp(Result<VersionsByEntry, String>),
     FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
     Described(Descriptions),
     Found(u64, Result<Vec<SearchResult>, String>),

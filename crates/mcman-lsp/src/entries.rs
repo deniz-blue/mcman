@@ -4,15 +4,16 @@ use mcman_edit::{
 };
 use mcman_editing::{
     lock::locked_versions,
-    lookup::{look_up, EntryKey, ProjectInfo, Projects},
+    lookup::{look_up, EntryKey, EntryVersions, VersionsByEntry},
 };
 use mcman_kdl_lsp::Document;
 use mcman_resolve::context::AppContext;
 
 pub struct PackEntries {
     pack: KdlPack,
+    header: PackHeader,
     entries: Vec<Entry>,
-    projects: Projects,
+    versions: VersionsByEntry,
 }
 
 impl PackEntries {
@@ -26,23 +27,22 @@ impl PackEntries {
         }
 
         Some(Self {
+            header: pack.header(),
             pack,
             entries,
-            projects: Projects::new(),
+            versions: VersionsByEntry::new(),
         })
     }
 
     pub async fn look_up(context: &AppContext, document: &Document) -> Option<Self> {
         let mut read = Self::read(document)?;
-        read.projects = look_up(context, &read.pack.header(), &read.entries)
-            .await
-            .ok()?;
+        read.versions = look_up(context, &read.header, &read.entries).await.ok()?;
 
         Some(read)
     }
 
-    pub fn header(&self) -> PackHeader {
-        self.pack.header()
+    pub fn header(&self) -> &PackHeader {
+        &self.header
     }
 
     pub fn pack(&self) -> &KdlPack {
@@ -57,12 +57,12 @@ impl PackEntries {
         Entry::walk(&self.entries).collect()
     }
 
-    pub fn info(&self, entry: &Entry) -> Option<&ProjectInfo> {
-        self.projects.get(&EntryKey::of(entry)?)
+    pub fn versions_of(&self, entry: &Entry) -> Option<&EntryVersions> {
+        self.versions.get(&EntryKey::of(entry, &self.header)?)
     }
 
     pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
-        self.info(entry)?
+        self.versions_of(entry)?
             .update_for(entry)
             .filter(|_| kdl::actions(entry).update)
     }

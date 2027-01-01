@@ -1,4 +1,5 @@
 use mcman_edit::{Entry, Item, OnDisk};
+use mcman_editing::lookup::EntryVersions;
 use mcman_kdl::KdlNamedNode;
 use mcman_model::addons::AddonKind;
 use mcman_model::{
@@ -389,7 +390,7 @@ pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<ListedRow
             let art = art_beside(app, entry, &mut after, (0, source_at));
             let taken = before.width() + after.width();
             let mut version = version(app, entry);
-            if app.pack.looked_up.newer(entry).is_some() {
+            if app.pack.update_for(entry).is_some() {
                 let newer = app.ui.icons().icon(Icon::Newer);
                 version.push_span(Span::styled(format!(" {newer}"), app.ui.colors.accent));
             }
@@ -485,18 +486,15 @@ pub(super) fn version_style(app: &App, entry: &Entry) -> Style {
 }
 
 pub(super) fn known_version(app: &App, entry: &Entry) -> Option<Span<'static>> {
-    let info = app.pack.looked_up.info(entry);
-    let looked_up = info.and_then(|info| info.version_number.clone());
+    let found = app.pack.versions_of(entry);
+    let looked_up = found.and_then(EntryVersions::number).map(str::to_owned);
     let written = entry.version.clone();
     let number = match app.ui.settings.versions {
         VersionStyle::Numbers => looked_up.or(written),
         VersionStyle::AsWritten => written.or(looked_up),
     };
-    let latest_matching = || info.and_then(|info| info.latest_matching.clone());
 
-    number
-        .map(|number| Span::styled(number, version_style(app, entry)))
-        .or_else(|| latest_matching().map(|latest| Span::styled(latest, app.ui.colors.dim)))
+    number.map(|number| Span::styled(number, version_style(app, entry)))
 }
 
 fn written_or_dim(app: &App, written: Option<String>, unwritten: &str) -> Line<'static> {
@@ -525,7 +523,7 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
     let written = || Line::raw(entry.version.clone().unwrap_or_default());
 
     match &entry.item {
-        _ if app.pack.looked_up.problem_of(entry).is_some() => {
+        _ if app.pack.problem_of(entry).is_some() => {
             Line::styled(app.ui.icons().icon(Icon::Error), app.ui.colors.bad)
         }
         Item::Pack | Item::Line(ManifestLine::Meta(_)) => written(),
@@ -633,7 +631,7 @@ pub(super) fn cells(app: &App, row: &rows::EntryRow, filtering: bool, has_format
         fold: name.fold,
         is_copied: row.copied_at_depth.is_some(),
         version: version(app, entry),
-        newer: match app.pack.looked_up.newer(entry) {
+        newer: match app.pack.update_for(entry) {
             Some(_) => app.ui.icons().icon(Icon::Newer),
             None => "",
         },

@@ -3,9 +3,11 @@ use std::collections::{HashMap, HashSet};
 use mcman_edit::{Entry, EntryId, ReleaseFile};
 use mcman_editing::{
     describe::{AddonInfo, Descriptions},
-    lookup::{EntryKey, ProjectInfo, Projects},
+    lookup::{EntryKey, EntryVersions, VersionsByEntry},
 };
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonKind, AddonSource};
+
+use crate::app::pack::KnownPack;
 
 pub(crate) enum Lookup {
     WithTheRows,
@@ -13,7 +15,7 @@ pub(crate) enum Lookup {
 }
 
 pub(crate) struct LookedUp {
-    pub projects: Projects,
+    pub versions: VersionsByEntry,
     pub identified: HashMap<String, ModrinthAddon>,
     pub asked_to_identify: HashSet<String>,
     pub descriptions: Descriptions,
@@ -24,7 +26,7 @@ pub(crate) struct LookedUp {
 impl Default for LookedUp {
     fn default() -> Self {
         Self {
-            projects: Projects::new(),
+            versions: VersionsByEntry::new(),
             identified: HashMap::new(),
             asked_to_identify: HashSet::new(),
             descriptions: Descriptions::new(),
@@ -35,33 +37,6 @@ impl Default for LookedUp {
 }
 
 impl LookedUp {
-    pub(crate) fn info(&self, entry: &Entry) -> Option<&ProjectInfo> {
-        self.projects.get(&EntryKey::of(entry)?)
-    }
-
-    pub(crate) fn is_missing_any(&self, entries: &[Entry]) -> bool {
-        Entry::walk(entries)
-            .any(|entry| EntryKey::of(entry).is_some_and(|key| !self.projects.contains_key(&key)))
-    }
-
-    pub(crate) fn problem_of(&self, entry: &Entry) -> Option<String> {
-        let nothing_matches = || self.info(entry)?.why_no_version_matches.clone();
-
-        entry.problem.clone().or_else(nothing_matches)
-    }
-
-    pub(crate) fn newer(&self, entry: &Entry) -> Option<ReleaseFile> {
-        let release = self.info(entry)?.newer.clone()?;
-
-        (entry.version.as_deref() != Some(release.version_number.as_str())).then_some(release)
-    }
-
-    pub(crate) fn version_held(&self, entry: &Entry) -> Option<String> {
-        let locked = || self.info(entry)?.version_number.clone();
-
-        entry.version.clone().or_else(locked)
-    }
-
     pub(crate) fn description(&self, entry: &Entry) -> Option<&AddonInfo> {
         let project = entry.addon()?.project_only();
 
@@ -86,44 +61,79 @@ impl LookedUp {
             None => entry.name.clone(),
         }
     }
+}
 
-    pub(crate) fn is_in_the_pack(&self, entries: &[Entry], addon: &AddonSource) -> bool {
+impl KnownPack {
+    pub(crate) fn versions_of(&self, entry: &Entry) -> Option<&EntryVersions> {
+        self.looked_up
+            .versions
+            .get(&EntryKey::of(entry, &self.header)?)
+    }
+
+    pub(crate) fn is_missing_versions(&self) -> bool {
+        Entry::walk(&self.entries).any(|entry| {
+            EntryKey::of(entry, &self.header)
+                .is_some_and(|key| !self.looked_up.versions.contains_key(&key))
+        })
+    }
+
+    pub(crate) fn problem_of(&self, entry: &Entry) -> Option<String> {
+        let none_fits = || self.versions_of(entry)?.why_none_fits().map(str::to_owned);
+
+        entry.problem.clone().or_else(none_fits)
+    }
+
+    pub(crate) fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
+        self.versions_of(entry)?.update_for(entry)
+    }
+
+    pub(crate) fn version_held(&self, entry: &Entry) -> Option<String> {
+        let locked = || {
+            entry.modrinth_version_id()?;
+
+            self.versions_of(entry)?.number().map(str::to_owned)
+        };
+
+        entry.version.clone().or_else(locked)
+    }
+
+    pub(crate) fn is_in_the_pack(&self, addon: &AddonSource) -> bool {
         match addon {
-            AddonSource::Modrinth(modrinth) => Entry::walk(entries).any(|entry| {
+            AddonSource::Modrinth(modrinth) => Entry::walk(&self.entries).any(|entry| {
                 entry
                     .modrinth()
                     .is_some_and(|written| written.id == modrinth.id)
                     || self
-                        .info(entry)
-                        .is_some_and(|info| info.slug == modrinth.id)
+                        .versions_of(entry)
+                        .is_some_and(|found| found.project.slug == modrinth.id)
             }),
-            addon => Entry::has_addon(entries, addon),
+            addon => Entry::has_addon(&self.entries, addon),
         }
     }
 
-    pub(crate) fn needed_by(&self, entries: &[Entry], entry: &Entry) -> Vec<String> {
-        self.entries_needing(entries, entry)
+    pub(crate) fn needed_by(&self, entry: &Entry) -> Vec<String> {
+        self.entries_needing(entry)
             .into_iter()
             .map(|(_, name)| name)
             .collect()
     }
 
-    pub(crate) fn entries_needing(
-        &self,
-        entries: &[Entry],
-        entry: &Entry,
-    ) -> Vec<(EntryId, String)> {
+    pub(crate) fn entries_needing(&self, entry: &Entry) -> Vec<(EntryId, String)> {
         let mut needing: Vec<(EntryId, String)> = Vec::new();
-        let Some(project) = self.info(entry).map(|info| &info.project_id) else {
+        let Some(project) = self.versions_of(entry).map(|found| &found.project.id) else {
             return needing;
         };
 
-        for other in Entry::walk(entries) {
+        for other in Entry::walk(&self.entries) {
             let needs = self
-                .info(other)
-                .is_some_and(|info| info.requires.contains(project));
-            if needs && !needing.iter().any(|(_, name)| *name == self.title(other)) {
-                needing.push((other.id.clone(), self.title(other)));
+                .versions_of(other)
+                .is_some_and(|found| found.requires().any(|id| id == project.as_str()));
+            if !needs {
+                continue;
+            }
+            let title = self.looked_up.title(other);
+            if !needing.iter().any(|(_, name)| *name == title) {
+                needing.push((other.id.clone(), title));
             }
         }
 

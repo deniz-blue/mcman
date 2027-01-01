@@ -148,9 +148,7 @@ impl KnownPack {
 
     pub(crate) fn updatable(&self) -> Vec<EntryId> {
         Entry::walk(&self.entries)
-            .filter(|entry| {
-                self.document.actions(entry).update && self.looked_up.newer(entry).is_some()
-            })
+            .filter(|entry| self.document.actions(entry).update && self.update_for(entry).is_some())
             .map(|entry| entry.id.clone())
             .collect()
     }

@@ -236,10 +236,9 @@ impl ProjectView {
             .filter(|own| own.kind() == source)
             .map(AddonSource::name);
         let looked_up = pack
-            .looked_up
-            .info(entry)
+            .versions_of(entry)
             .filter(|_| source == AddonKind::Modrinth)
-            .map(|info| info.project_id.clone());
+            .map(|found| found.project.id.to_string());
 
         written.into_iter().chain(looked_up).any(|own| {
             names.iter().any(|name| match source {

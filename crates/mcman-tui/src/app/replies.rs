@@ -29,7 +29,7 @@ impl App {
                 ));
             }
             Reply::LookedUp(Ok(projects)) => {
-                self.pack.looked_up.projects.extend(projects);
+                self.pack.looked_up.versions.extend(projects);
                 self.redraw_disk();
             }
             Reply::LookedUp(Err(error)) | Reply::FilesIdentified(Err(error)) => {

@@ -159,7 +159,7 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
         return;
     };
     let held = view.entry_shown(&app.pack).and_then(|entry| {
-        let version = app.pack.looked_up.version_held(&entry)?;
+        let version = app.pack.version_held(&entry)?;
 
         Some((version, version_style(app, &entry)))
     });

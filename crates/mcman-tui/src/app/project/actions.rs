@@ -158,7 +158,7 @@ impl ProjectView {
         let release = &self.loaded()?.releases.get(self.version)?.dated.release;
         let can_take_it = match self.entry_shown(pack) {
             Some(entry) => {
-                let is_held = pack.looked_up.version_held(&entry).is_some_and(|held| {
+                let is_held = pack.version_held(&entry).is_some_and(|held| {
                     held == release.version_number || held == release.version_id
                 });
 

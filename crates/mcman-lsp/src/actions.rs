@@ -109,7 +109,7 @@ async fn add_needed(
     entry: &Entry,
 ) -> Option<QuickFix> {
     let modrinth = entry.modrinth()?;
-    let info = entries.info(entry)?;
+    let found = entries.versions_of(entry)?;
     let place = InsertionPoint::After(entry.id.clone());
     let mut without = entries.pack().clone();
     without
@@ -134,7 +134,7 @@ async fn add_needed(
         .ok()?
         .into_iter()
         .flatten()
-        .filter(|addon| addon.source.name() != info.slug)
+        .filter(|addon| addon.source.name() != found.project.slug)
         .collect();
 
     if needed.is_empty() {

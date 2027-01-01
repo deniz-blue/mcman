@@ -224,7 +224,7 @@ impl PageParts {
         }
         let mut parts = Self::default();
 
-        let nothing_matches = pack.looked_up.problem_of(entry).map(PageRow::Problem);
+        let nothing_matches = pack.problem_of(entry).map(PageRow::Problem);
         parts.problems.extend(nothing_matches);
         let actions = pack.document.actions(entry);
         parts
@@ -244,20 +244,17 @@ impl PageParts {
             parts.fields.push(PageRow::Overwrite);
         }
 
-        let newer = pack.looked_up.newer(entry).filter(|_| actions.update);
+        let newer = pack.update_for(entry).filter(|_| actions.update);
         parts
             .buttons
-            .extend(newer.map(|release| PageRow::Update(release.version_number)));
+            .extend(newer.map(|release| PageRow::Update(release.version_number.clone())));
         let is_local_file = path_of(entry).is_some_and(|path| path.is_file());
         parts
             .buttons
             .extend(is_local_file.then_some(PageRow::OpenInEditor));
 
         parts.section("from", where_it_comes_from(entry));
-        let needing = pack
-            .looked_up
-            .entries_needing(&pack.entries, entry)
-            .into_iter();
+        let needing = pack.entries_needing(entry).into_iter();
         parts.section("needed by", needing.map(|(id, _)| PageRow::Listed(id)));
 
         parts

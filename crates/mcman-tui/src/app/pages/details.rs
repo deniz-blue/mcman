@@ -34,8 +34,7 @@ impl DetailsPage {
     pub(crate) fn lines(entry: &Entry, pack: &KnownPack, ui: &Ui) -> Vec<Line<'static>> {
         let mut lines = vec![Line::styled(pack.looked_up.title(entry), bold())];
         lines.extend(
-            pack.looked_up
-                .problem_of(entry)
+            pack.problem_of(entry)
                 .iter()
                 .map(|problem| problem_line(ui, problem)),
         );
@@ -70,7 +69,7 @@ impl DetailsPage {
                 });
             }
         }
-        let needed = pack.looked_up.needed_by(&pack.entries, entry);
+        let needed = pack.needed_by(entry);
         if !needed.is_empty() {
             lines.push(field_line(ui, "needed by", &needed.join(", ")));
         }

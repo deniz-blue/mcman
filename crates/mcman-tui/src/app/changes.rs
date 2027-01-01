@@ -114,7 +114,7 @@ impl App {
         self.tree.cursor = self.tree.cursor.min(rows.saturating_sub(1));
         self.keep_the_panel_entry_in_the_tree();
 
-        let unknown = self.pack.looked_up.is_missing_any(&self.pack.entries);
+        let unknown = self.pack.is_missing_versions();
         if unknown {
             self.look_up();
         }
@@ -202,7 +202,7 @@ impl App {
             .filter_map(|id| {
                 let entry = Entry::find(&self.pack.entries, &id)?;
                 let update = self.pack.document.actions(entry).update;
-                let release = self.pack.looked_up.newer(entry).filter(|_| update)?;
+                let release = self.pack.update_for(entry).filter(|_| update)?.clone();
 
                 Some((id, release))
             })

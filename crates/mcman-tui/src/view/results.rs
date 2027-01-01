@@ -157,7 +157,7 @@ impl ResultList<'_> {
         match &found.next_step {
             NextStep::Download(_) => words_only(Icon::Downloads, ui.colors.accent),
             NextStep::Add(addon) if can_be_added_at_once(found, pack) => {
-                let is_in_the_pack = pack.looked_up.is_in_the_pack(&pack.entries, addon);
+                let is_in_the_pack = pack.is_in_the_pack(addon);
                 let is_just_added = pack.added_while_searching.contains(addon);
                 let (icon, style) = match (is_just_added, is_in_the_pack) {
                     (true, _) => (Icon::Done, ui.colors.good),
