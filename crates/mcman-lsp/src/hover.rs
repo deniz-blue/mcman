@@ -166,11 +166,6 @@ fn version_line(
     }
 }
 
-fn side(support: Option<Support>) -> &'static str {
-    match support {
-        Some(Support::Required) => "required",
-        Some(Support::Optional) => "optional",
-        Some(Support::Unsupported) => "unsupported",
-        None => "unknown",
-    }
+fn side(support: Option<Support>) -> String {
+    support.map_or_else(|| "unknown".to_owned(), |support| support.to_string())
 }

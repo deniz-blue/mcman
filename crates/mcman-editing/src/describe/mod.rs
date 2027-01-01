@@ -17,12 +17,14 @@ use mcman_model::{
     match_addon_source,
 };
 use miette::Result;
+use strum::Display;
 use url::Url;
 
 use crate::releases::ListedChannel;
 use mcman_resolve::context::{AppContext, CONCURRENCY};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum Support {
     Required,
     Optional,

@@ -145,19 +145,11 @@ fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &PlacedPict
     }
 }
 
-fn support_word(support: Support) -> &'static str {
-    match support {
-        Support::Required => "required",
-        Support::Optional => "optional",
-        Support::Unsupported => "unsupported",
-    }
-}
-
 fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
     let side = |name: &str, support: Option<Support>| {
-        let word = support_word(support?);
+        let support = support?;
 
-        Some(format!("{name} {word}"))
+        Some(format!("{name} {support}"))
     };
     let licence = page.licence.as_ref().map(|licence| licence.name.clone());
     let terms = [
