@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use mcman_editing::open::{open_pack, OpenPack};
 use mcman_mmc::{
@@ -25,37 +25,9 @@ use crate::app::PlayOptions;
 
 const PATIENCE_BEFORE_FORCING: Duration = Duration::from_secs(10);
 
-pub struct PlayCommand {
-    pub generation: u64,
+pub struct PlayedTarget {
     pub manifest: PathBuf,
-    pub target: String,
-    pub job: PlayJob,
-}
-
-pub enum PlayJob {
-    List(LauncherPlaces),
-    Create(Launcher, NewInstance),
-    Pick(Instance),
-    Launch {
-        listed: ListedInstance,
-        answers: PlayAnswers,
-        cache: Arc<ChangeCache>,
-    },
-    LookForTheGame {
-        instance: Instance,
-        pending_launch: Option<Box<PendingLaunch>>,
-        quiet_limit: Duration,
-    },
-    ListChanges {
-        instance: Instance,
-        cache: Arc<ChangeCache>,
-    },
-    Stop(GameProcess),
-    Pull {
-        file: PackFile,
-        found: Arc<FolderChanges>,
-        taken: Vec<Change>,
-    },
+    pub name: String,
 }
 
 pub enum Sighting {
@@ -66,25 +38,14 @@ pub enum Sighting {
     NoGameComing,
 }
 
-pub enum PlayReply {
-    Listed(Result<PlayOptions, String>),
-    Created(Result<(), String>),
-    Picked(Result<(), String>),
-    Launched(Result<PlayOutcome, String>),
-    Game(Result<Sighting, String>),
-    Changes(Result<Option<FolderChanges>, String>),
-    Stopped(Result<(), String>),
-    Pulled(Result<(Box<OpenPack>, usize), String>),
-}
-
-async fn listing(
+pub async fn listing(
     ctx: &AppContext,
-    manifest: PathBuf,
-    target: &str,
+    played: PlayedTarget,
     places: &LauncherPlaces,
 ) -> Result<PlayOptions> {
-    let project = Project::load(manifest).await?;
-    let target = PlayTarget::resolve(ctx, &project, target, &TaskReporter::silent()).await?;
+    let project = Project::load(played.manifest).await?;
+    let reporter = TaskReporter::silent();
+    let target = PlayTarget::resolve(ctx, &project, &played.name, &reporter).await?;
     let launchers = Launcher::installed_in(places);
     if launchers.is_empty() {
         bail!("Prism Launcher not found");
@@ -98,44 +59,44 @@ async fn listing(
     })
 }
 
-async fn pick(manifest: PathBuf, target: &str, instance: &Instance) -> Result<()> {
-    let project = Project::load(manifest).await?;
+pub async fn pick(played: PlayedTarget, instance: &Instance) -> Result<()> {
+    let project = Project::load(played.manifest).await?;
 
-    pick_instance(&project, target, instance).await
+    pick_instance(&project, &played.name, instance).await
 }
 
-async fn create(
-    manifest: PathBuf,
-    target: &str,
-    launcher: &Launcher,
-    new: &NewInstance,
-) -> Result<()> {
+pub async fn create(played: PlayedTarget, launcher: &Launcher, new: &NewInstance) -> Result<()> {
     let instance = launcher.create_instance(new).await?;
 
-    pick(manifest, target, &instance).await
+    pick(played, &instance).await
 }
 
-async fn launch(
+pub async fn launch(
     ctx: &AppContext,
-    manifest: PathBuf,
-    request: PlayRequest<'_>,
+    played: PlayedTarget,
+    listed: &ListedInstance,
+    answers: PlayAnswers,
     cache: &ChangeCache,
 ) -> Result<PlayOutcome> {
-    let project = Project::load(manifest).await?;
+    let project = Project::load(played.manifest).await?;
     let reporter = TaskReporter::silent();
+    let request = PlayRequest {
+        target: &played.name,
+        listed,
+        answers,
+    };
 
     play::launch(ctx, &project, &request, cache, &reporter).await
 }
 
-async fn changes(
+pub async fn changes(
     ctx: &AppContext,
-    manifest: PathBuf,
-    target: &str,
+    played: PlayedTarget,
     instance: &Instance,
     cache: &ChangeCache,
 ) -> Result<Option<FolderChanges>> {
-    let project = Project::load(manifest).await?;
-    let Some(built) = BuiltFolder::of_instance(&project, target, instance).await? else {
+    let project = Project::load(played.manifest).await?;
+    let Some(built) = BuiltFolder::of_instance(&project, &played.name, instance).await? else {
         return Ok(None);
     };
     let found = find_changes(ctx, &project, &built, cache, &TaskReporter::silent()).await?;
@@ -143,7 +104,7 @@ async fn changes(
     Ok(Some(found))
 }
 
-async fn look_for_the_game(
+pub async fn look_for_the_game(
     instance: Instance,
     pending_launch: Option<Box<PendingLaunch>>,
     quiet_limit: Duration,
@@ -166,77 +127,21 @@ async fn look_for_the_game(
     Ok(looked.await.into_diagnostic()??)
 }
 
-async fn pull(
+pub async fn pull(
     ctx: &AppContext,
-    manifest: PathBuf,
+    played: PlayedTarget,
     file: PackFile,
     found: &FolderChanges,
     taken: &[Change],
 ) -> Result<(Box<OpenPack>, usize)> {
-    let project = Project::load(manifest).await?;
+    let project = Project::load(played.manifest).await?;
     apply_changes(ctx, &project, found, taken).await?;
 
     Ok((Box::new(open_pack(file)?), taken.len()))
 }
 
-pub async fn run(
-    ctx: &AppContext,
-    command: PlayCommand,
-    message: fn(miette::Report) -> String,
-) -> PlayReply {
-    let PlayCommand {
-        manifest,
-        target,
-        job,
-        ..
-    } = command;
+pub async fn stop(game: GameProcess) -> Result<()> {
+    let stopped = game.stop(PATIENCE_BEFORE_FORCING).await;
 
-    match job {
-        PlayJob::List(places) => {
-            let listed = listing(ctx, manifest, &target, &places).await;
-            PlayReply::Listed(listed.map_err(message))
-        }
-        PlayJob::Create(launcher, new) => {
-            let created = create(manifest, &target, &launcher, &new).await;
-            PlayReply::Created(created.map_err(message))
-        }
-        PlayJob::Pick(instance) => {
-            let picked = pick(manifest, &target, &instance).await;
-            PlayReply::Picked(picked.map_err(message))
-        }
-        PlayJob::Launch {
-            listed,
-            answers,
-            cache,
-        } => {
-            let request = PlayRequest {
-                target: &target,
-                listed: &listed,
-                answers,
-            };
-            let outcome = launch(ctx, manifest, request, &cache).await;
-            PlayReply::Launched(outcome.map_err(message))
-        }
-        PlayJob::LookForTheGame {
-            instance,
-            pending_launch,
-            quiet_limit,
-        } => {
-            let seen = look_for_the_game(instance, pending_launch, quiet_limit).await;
-            PlayReply::Game(seen.map_err(message))
-        }
-        PlayJob::ListChanges { instance, cache } => {
-            let found = changes(ctx, manifest, &target, &instance, &cache).await;
-            PlayReply::Changes(found.map_err(message))
-        }
-        PlayJob::Stop(game) => {
-            let stopped = game.stop(PATIENCE_BEFORE_FORCING).await;
-            let stopped = stopped.map(drop).into_diagnostic();
-            PlayReply::Stopped(stopped.map_err(message))
-        }
-        PlayJob::Pull { file, found, taken } => {
-            let pulled = pull(ctx, manifest, file, &found, &taken).await;
-            PlayReply::Pulled(pulled.map_err(message))
-        }
-    }
+    stopped.map(drop).into_diagnostic()
 }

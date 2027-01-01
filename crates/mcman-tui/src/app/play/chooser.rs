@@ -7,7 +7,7 @@ use crate::{
         play::{PlayOptions, PlaySession, PlayView},
         App,
     },
-    play_jobs::PlayJob,
+    play_jobs::{create, pick},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,7 +154,7 @@ impl App {
                 return;
             }
         };
-        self.send(PlayJob::List(self.launcher_search.places.clone()));
+        self.list_the_instances();
     }
 
     pub(crate) fn keep_the_instance(&mut self) -> bool {
@@ -198,7 +198,10 @@ impl App {
                     None => Box::new(PlaySession::new(listing, listed)),
                 };
                 page.view = PlayView::Playing(session);
-                self.send(PlayJob::Pick(instance));
+                self.ask_for_the_play_page(
+                    move |_, played| async move { pick(played, &instance).await },
+                    App::picked,
+                );
             }
             Some(ChoiceRow::New) => {
                 let Some(launcher) = chooser.listing.launchers.first().cloned() else {
@@ -207,15 +210,24 @@ impl App {
                 let target = &chooser.listing.target;
                 let new = target.new_instance(&target.project_name);
                 page.view = PlayView::Listing;
-                self.send(PlayJob::Create(launcher, new));
+                self.ask_for_the_play_page(
+                    move |_, played| async move { create(played, &launcher, &new).await },
+                    App::instance_created,
+                );
             }
             Some(ChoiceRow::Launcher(_)) | None => {}
         }
     }
 
-    pub(super) fn instance_created(&mut self, created: Result<(), String>) {
+    fn picked(&mut self, picked: Result<(), String>) {
+        if let Err(error) = picked {
+            self.ui.complain(error);
+        }
+    }
+
+    fn instance_created(&mut self, created: Result<(), String>) {
         match created {
-            Ok(()) => self.send(PlayJob::List(self.launcher_search.places.clone())),
+            Ok(()) => self.list_the_instances(),
             Err(error) => {
                 if let Some(page) = self.play_page_mut() {
                     page.view = PlayView::Unavailable(error);

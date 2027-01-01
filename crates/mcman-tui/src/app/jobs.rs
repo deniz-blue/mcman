@@ -53,10 +53,6 @@ pub(crate) struct Jobs {
 }
 
 impl Jobs {
-    pub(crate) fn ask(&mut self, request: WorkerRequest) {
-        self.queued.push(request);
-    }
-
     pub(crate) fn ask_then<T, W>(
         &mut self,
         work: impl FnOnce(AppContext) -> W + Send + 'static,
@@ -65,13 +61,13 @@ impl Jobs {
         T: Send + 'static,
         W: Future<Output = T> + 'static,
     {
-        self.ask(WorkerRequest::Run(Box::new(move |ctx| {
+        self.queued.push(Box::new(move |ctx| {
             Box::pin(async move {
                 let done = work(ctx).await;
 
                 Reply::Apply(Box::new(move |app| then(app, done)))
             })
-        })));
+        }));
     }
 
     pub(crate) fn ask_while_awaited<T, W>(
@@ -83,7 +79,7 @@ impl Jobs {
         W: Future<Output = T> + 'static,
     {
         let (mut answer, awaited) = oneshot::channel();
-        self.ask(WorkerRequest::Run(Box::new(move |ctx| {
+        self.queued.push(Box::new(move |ctx| {
             Box::pin(async move {
                 tokio::select! {
                     found = work(ctx) => drop(answer.send(found)),
@@ -92,7 +88,7 @@ impl Jobs {
 
                 Reply::Delivered
             })
-        })));
+        }));
 
         Awaited(Some(awaited))
     }

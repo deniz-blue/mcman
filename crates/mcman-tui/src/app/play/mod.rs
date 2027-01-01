@@ -1,13 +1,14 @@
-use std::time::Duration;
+use std::{future::Future, path::PathBuf, time::Duration};
 
 use mcman_edit::{Entry, EntryId};
 use mcman_mmc::{Launcher, LauncherPlaces, LAUNCHER_QUIET_LIMIT};
 use mcman_ops::play::{ListedInstance, PlayTarget};
+use mcman_resolve::context::AppContext;
 
 use crate::{
     app::{commands::Screen, AfterSaving, App, Page},
-    play_jobs::{PlayCommand, PlayJob, PlayReply},
-    worker::WorkerRequest,
+    play_jobs::{listing, PlayedTarget},
+    worker::message_with_a_reason_per_line,
 };
 
 mod behaviour;
@@ -45,6 +46,15 @@ pub struct PlayPage {
     pub(crate) generation: u64,
     pub(crate) view: PlayView,
     pub(crate) scrolled_past_selection: u16,
+}
+
+impl PlayPage {
+    fn played_target(&self, manifest: PathBuf) -> PlayedTarget {
+        PlayedTarget {
+            manifest,
+            name: self.target.clone(),
+        }
+    }
 }
 
 pub(crate) struct LauncherSearch {
@@ -106,18 +116,45 @@ impl App {
         }
     }
 
-    fn send(&mut self, job: PlayJob) {
+    fn ask_for_the_play_page<T, W>(
+        &mut self,
+        work: impl FnOnce(AppContext, PlayedTarget) -> W + Send + 'static,
+        then: impl FnOnce(&mut App, Result<T, String>) + Send + 'static,
+    ) where
+        T: Send + 'static,
+        W: Future<Output = miette::Result<T>> + 'static,
+    {
         let manifest = self.pack.file_path().to_owned();
         let Some(page) = self.play_page() else {
             return;
         };
-        let command = PlayCommand {
-            generation: page.generation,
-            manifest,
-            target: page.target.clone(),
-            job,
-        };
-        self.jobs.ask(WorkerRequest::Play(Box::new(command)));
+        let generation = page.generation;
+        let played = page.played_target(manifest);
+        self.jobs.ask_then(
+            move |ctx| async move {
+                let done = work(ctx, played).await;
+
+                done.map_err(message_with_a_reason_per_line)
+            },
+            move |app, done| {
+                if app.is_the_play_page(generation) {
+                    then(app, done);
+                }
+            },
+        );
+    }
+
+    fn is_the_play_page(&self, generation: u64) -> bool {
+        self.play_page()
+            .is_some_and(|page| page.generation == generation)
+    }
+
+    pub(super) fn list_the_instances(&mut self) {
+        let places = self.launcher_search.places.clone();
+        self.ask_for_the_play_page(
+            move |ctx, played| async move { listing(&ctx, played, &places).await },
+            App::listed_instances,
+        );
     }
 
     pub(crate) fn open_play(&mut self, target: &Entry) {
@@ -132,29 +169,7 @@ impl App {
             view: PlayView::Listing,
             scrolled_past_selection: 0,
         })));
-        self.send(PlayJob::List(self.launcher_search.places.clone()));
-    }
-
-    pub(crate) fn play_answered(&mut self, generation: u64, reply: PlayReply) {
-        if let PlayReply::Pulled(pulled) = reply {
-            return self.pulled(generation, pulled);
-        }
-        let is_for_this_page = self
-            .play_page()
-            .is_some_and(|page| page.generation == generation);
-        if !is_for_this_page {
-            return;
-        }
-        match reply {
-            PlayReply::Listed(listing) => self.listed_instances(listing),
-            PlayReply::Created(created) => self.instance_created(created),
-            PlayReply::Picked(Err(error)) => self.ui.complain(error),
-            PlayReply::Picked(Ok(())) | PlayReply::Pulled(_) => {}
-            PlayReply::Launched(outcome) => self.launch_ended(outcome),
-            PlayReply::Game(found) => self.looked_for_the_game(found),
-            PlayReply::Changes(found) => self.listed_the_changes(found),
-            PlayReply::Stopped(stopped) => self.stop_ended(stopped),
-        }
+        self.list_the_instances();
     }
 
     pub(crate) fn play(&mut self, screen: Screen) {

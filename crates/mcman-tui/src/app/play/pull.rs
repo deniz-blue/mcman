@@ -7,7 +7,8 @@ use mcman_ops::pull::FolderChanges;
 use crate::{
     app::{changes::same_entry, pages::AfterReload, play::Question, App, Page},
     icons::Icon,
-    play_jobs::PlayJob,
+    play_jobs::pull,
+    worker::message_with_a_reason_per_line,
 };
 
 impl App {
@@ -36,6 +37,12 @@ impl App {
 
     pub(crate) fn pull_the_picked(&mut self) {
         let file = self.pack.file.clone();
+        let manifest = self.pack.file_path().to_owned();
+        let Some(page) = self.play_page() else {
+            return;
+        };
+        let generation = page.generation;
+        let played = page.played_target(manifest);
         let Some(session) = self.session_mut() else {
             return;
         };
@@ -54,17 +61,18 @@ impl App {
         };
         session.is_pulling = true;
         session.problem = None;
-        self.send(PlayJob::Pull { file, found, taken });
+        self.jobs.ask_then(
+            move |ctx| async move {
+                let pulled = pull(&ctx, played, file, &found, &taken).await;
+
+                pulled.map_err(message_with_a_reason_per_line)
+            },
+            move |app, pulled| app.pulled(generation, pulled),
+        );
     }
 
-    pub(super) fn pulled(
-        &mut self,
-        generation: u64,
-        pulled: Result<(Box<OpenPack>, usize), String>,
-    ) {
-        let is_for_this_page = self
-            .play_page()
-            .is_some_and(|page| page.generation == generation);
+    fn pulled(&mut self, generation: u64, pulled: Result<(Box<OpenPack>, usize), String>) {
+        let is_for_this_page = self.is_the_play_page(generation);
         match pulled {
             Ok((pack, count)) => {
                 self.take_in_the_pulled_pack(*pack);

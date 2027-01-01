@@ -10,7 +10,7 @@ use crate::{
         play::{Game, Question},
         App,
     },
-    play_jobs::{PlayJob, Sighting},
+    play_jobs::{changes, launch, look_for_the_game, stop, Sighting},
 };
 
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
@@ -41,14 +41,17 @@ impl App {
         let cache = Arc::clone(&session.cache);
 
         if looks_for_the_game {
-            self.send(PlayJob::LookForTheGame {
-                instance: instance.clone(),
-                pending_launch,
-                quiet_limit,
-            });
+            let instance = instance.clone();
+            self.ask_for_the_play_page(
+                move |_, _| look_for_the_game(instance, pending_launch, quiet_limit),
+                App::looked_for_the_game,
+            );
         }
         if lists_changes {
-            self.send(PlayJob::ListChanges { instance, cache });
+            self.ask_for_the_play_page(
+                move |ctx, played| async move { changes(&ctx, played, &instance, &cache).await },
+                App::listed_the_changes,
+            );
         }
     }
 
@@ -62,12 +65,13 @@ impl App {
         session.is_building = true;
         session.question = None;
         session.problem = None;
-        let job = PlayJob::Launch {
-            listed: session.played_in.clone(),
-            answers: session.answers,
-            cache: Arc::clone(&session.cache),
-        };
-        self.send(job);
+        let listed = session.played_in.clone();
+        let answers = session.answers;
+        let cache = Arc::clone(&session.cache);
+        self.ask_for_the_play_page(
+            move |ctx, played| async move { launch(&ctx, played, &listed, answers, &cache).await },
+            App::launch_ended,
+        );
     }
 
     pub(super) fn answer_about_own_files(&mut self, answer: OwnFilesAnswer) {
@@ -86,7 +90,7 @@ impl App {
         self.launch();
     }
 
-    pub(super) fn launch_ended(&mut self, outcome: Result<PlayOutcome, String>) {
+    fn launch_ended(&mut self, outcome: Result<PlayOutcome, String>) {
         let Some(session) = self.session_mut() else {
             return;
         };
@@ -117,7 +121,7 @@ impl App {
         }
     }
 
-    pub(super) fn looked_for_the_game(&mut self, seen: Result<Sighting, String>) {
+    fn looked_for_the_game(&mut self, seen: Result<Sighting, String>) {
         let Some(session) = self.session_mut() else {
             return;
         };
@@ -157,7 +161,7 @@ impl App {
         };
         session.game = Game::Stopping(game.clone());
         session.problem = None;
-        self.send(PlayJob::Stop(game));
+        self.ask_for_the_play_page(move |_, _| stop(game), App::stop_ended);
     }
 
     pub(super) fn restart_the_game(&mut self) {
@@ -168,7 +172,7 @@ impl App {
         self.kill_the_game();
     }
 
-    pub(super) fn stop_ended(&mut self, stopped: Result<(), String>) {
+    fn stop_ended(&mut self, stopped: Result<(), String>) {
         let Some(session) = self.session_mut() else {
             return;
         };

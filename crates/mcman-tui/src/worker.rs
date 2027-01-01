@@ -13,32 +13,14 @@ use tokio::{
     task::{JoinError, LocalSet},
 };
 
-use crate::{
-    app::App,
-    play_jobs::{self, PlayCommand, PlayReply},
-};
+use crate::app::App;
 
-pub type Job = Box<dyn FnOnce(AppContext) -> Pin<Box<dyn Future<Output = Reply>>> + Send>;
+pub type WorkerRequest = Box<dyn FnOnce(AppContext) -> Pin<Box<dyn Future<Output = Reply>>> + Send>;
 pub type Change = Box<dyn FnOnce(&mut App) + Send>;
-
-pub enum WorkerRequest {
-    Run(Job),
-    Play(Box<PlayCommand>),
-}
-
-impl PlayCommand {
-    async fn answer(self, ctx: &AppContext) -> Reply {
-        let generation = self.generation;
-        let reply = play_jobs::run(ctx, self, message_with_a_reason_per_line).await;
-
-        Reply::Play(generation, reply)
-    }
-}
 
 pub enum Reply {
     Delivered,
     Apply(Change),
-    Play(u64, PlayReply),
     Crashed(String),
 }
 
@@ -46,7 +28,7 @@ pub(crate) fn message(report: impl Borrow<miette::Report>) -> String {
     message_with_reasons(report.borrow(), " ", "; ")
 }
 
-fn message_with_a_reason_per_line(report: impl Borrow<miette::Report>) -> String {
+pub(crate) fn message_with_a_reason_per_line(report: impl Borrow<miette::Report>) -> String {
     message_with_reasons(report.borrow(), "\n", "\n")
 }
 
@@ -124,10 +106,7 @@ pub fn serve(
 }
 
 pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
-    match command {
-        WorkerRequest::Run(job) => job(ctx.clone()).await,
-        WorkerRequest::Play(command) => command.answer(ctx).await,
-    }
+    command(ctx.clone()).await
 }
 
 pub(crate) async fn build_target(

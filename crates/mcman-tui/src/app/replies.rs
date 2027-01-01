@@ -19,7 +19,6 @@ impl App {
                     "that failed unexpectedly, your changes are still here: {message}"
                 ));
             }
-            Reply::Play(generation, reply) => self.play_answered(generation, reply),
         }
     }
 
