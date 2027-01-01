@@ -23,6 +23,17 @@ pub struct VersionsWanted {
     pub minecraft: Option<String>,
 }
 
+impl PickOption {
+    pub(crate) fn new(label: &str, note: &str, value: Option<String>) -> Self {
+        Self {
+            label: label.to_owned(),
+            note: note.to_owned(),
+            value,
+            logos: Vec::new(),
+        }
+    }
+}
+
 impl App {
     pub(crate) fn pick_version(
         &mut self,
@@ -38,12 +49,7 @@ impl App {
                 .minecraft()
                 .map(str::to_owned),
         };
-        let latest = (!field.required).then(|| PickOption {
-            label: "latest".to_owned(),
-            note: String::new(),
-            value: None,
-            logos: Vec::new(),
-        });
+        let latest = (!field.required).then(|| PickOption::new("latest", "", None));
         self.jobs
             .ask(WorkerRequest::PlatformVersions(wanted.clone()));
         self.open_page(Page::Pick(Box::new(PickPage {
@@ -73,11 +79,10 @@ impl App {
             pick.waiting_for = None;
             match found {
                 Ok(versions) => {
-                    let listed = versions.iter().map(|version| PickOption {
-                        label: version.version.clone(),
-                        note: version.note.to_owned(),
-                        value: Some(version.version.clone()),
-                        logos: Vec::new(),
+                    let listed = versions.iter().map(|version| {
+                        let value = Some(version.version.clone());
+
+                        PickOption::new(&version.version, version.note, value)
                     });
                     pick.options.extend(listed);
                     pick.select_the_written();

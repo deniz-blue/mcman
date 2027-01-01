@@ -96,12 +96,7 @@ impl PickPage {
             .collect();
 
         if !typed.is_empty() && !shown.iter().any(|option| option.label == typed) {
-            shown.push(PickOption {
-                label: typed.to_owned(),
-                note: "as typed".to_owned(),
-                value: Some(typed.to_owned()),
-                logos: Vec::new(),
-            });
+            shown.push(PickOption::new(typed, "as typed", Some(typed.to_owned())));
         }
 
         shown

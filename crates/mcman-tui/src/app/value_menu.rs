@@ -38,12 +38,7 @@ fn option(name: &str, note: &str, default: Option<&str>) -> PickOption {
         (false, note) => note.to_owned(),
     };
 
-    PickOption {
-        label: name.to_owned(),
-        note,
-        value: (!is_default).then(|| name.to_owned()),
-        logos: Vec::new(),
-    }
+    PickOption::new(name, &note, (!is_default).then(|| name.to_owned()))
 }
 
 impl App {
