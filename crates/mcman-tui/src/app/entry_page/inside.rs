@@ -1,5 +1,7 @@
 use mcman_edit::Entry;
 
+use crate::view::counted;
+
 const COUNTED: [(&str, &str); 7] = [
     ("addon", "use"),
     ("include", "include"),
@@ -27,8 +29,7 @@ pub(crate) fn contents_summary(entry: &Entry) -> Option<String> {
         .iter()
         .filter_map(|(word, node)| match count(entry, node) {
             0 => None,
-            1 => Some(format!("1 {word}")),
-            several => Some(format!("{several} {word}s")),
+            several => Some(counted(several, word)),
         })
         .collect();
     let last = parts.pop()?;

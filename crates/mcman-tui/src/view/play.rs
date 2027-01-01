@@ -29,6 +29,7 @@ use crate::{
         addon_icon, after_icon, below, bold,
         column::{self, Visible},
         controls::ButtonFace,
+        counted,
         spinner::Spinner,
         text_field, tinted,
     },
@@ -298,13 +299,6 @@ fn buttons(session: &PlaySession, focuses: &[(PlayFocus, String)]) -> Part {
     });
 
     Part::Buttons(buttons.collect())
-}
-
-fn counted(count: usize, one: &str) -> String {
-    match count {
-        1 => format!("1 {one}"),
-        _ => format!("{count} {one}s"),
-    }
 }
 
 fn of_its_own(own: &OwnFiles) -> String {
