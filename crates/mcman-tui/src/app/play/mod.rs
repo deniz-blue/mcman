@@ -25,13 +25,18 @@ use crate::{
 };
 
 mod chooser;
+mod focus;
 mod game;
 mod keys;
+mod picking;
+mod poll;
 mod pull;
 mod session;
 
 pub(crate) use chooser::{ChoiceRow, Chooser};
-pub(crate) use session::{Game, PlayAction, PlayFocus, PlaySession, Question};
+pub(crate) use focus::{PlayAction, PlayFocus};
+pub(crate) use poll::Poll;
+pub(crate) use session::{Game, PlaySession, Question};
 
 #[derive(Clone)]
 pub struct PlayOptions {
