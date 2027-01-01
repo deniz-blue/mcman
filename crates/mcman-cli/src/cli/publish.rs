@@ -9,10 +9,7 @@ use clap::{
 };
 use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{
-    addons::{channel::Channel, AddonSource},
-    manifest::TargetMeta,
-};
+use mcman_model::{addons::channel::Channel, manifest::TargetMeta};
 use mcman_ops::{
     diff::revision::LockfileVersion,
     project::targets::{self, BuiltTarget},
@@ -210,14 +207,10 @@ impl PublishArgs {
         };
         let after = LockfileVersion::File(manifest.to_owned()).read().await?;
 
-        let can_ask_curseforge = ctx.curseforge().is_some();
         let listed: Vec<AddonDownload> = [&before, &after]
             .into_iter()
             .flatten()
             .flat_map(AddonDownload::all_in)
-            .filter(|listed| {
-                can_ask_curseforge || !matches!(listed.addon, AddonSource::CurseForge(_))
-            })
             .collect();
         let identified = IdentifiedFiles::find(ctx, &listed).await?;
 

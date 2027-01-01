@@ -26,7 +26,6 @@ use mcman_ops::convert::pack_file::PackFile;
 use mcman_resolve::{
     broken::{with_causes, BrokenEntrySummary},
     context::AppContext,
-    locking::LockfileWriter,
     package_cache::download::{find_or_copy_into_store, is_a_zip},
     project::Project,
     resolve_all,
@@ -125,7 +124,7 @@ async fn lock_change(
     let resolution = resolve_all(ctx, &project, &held, &reuse, &TaskHandle::silent()).await?;
     let broken = resolution.broken;
     let problem = (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.summaries()));
-    let lockfile = LockfileWriter::written(&project, &resolution.targets, &broken, held.clone());
+    let lockfile = resolution.lockfile;
     let change = (lockfile != held).then(|| FileRewrite {
         path,
         before: before.map(FileContents::Text),

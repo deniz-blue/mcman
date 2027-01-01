@@ -4,8 +4,8 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{modrinth::ModrinthAddon, AddonSource},
     flat::FlatTarget,
-    lockfile::LockedTarget,
     platform::Platform,
+    target::ResolvedTarget,
 };
 use mcman_store::StoredObject;
 use miette::Result;
@@ -34,7 +34,7 @@ pub struct BuildFile {
 impl<'a> NextBuild<'a> {
     pub fn of(
         flat: &'a FlatTarget,
-        locked: &'a LockedTarget,
+        locked: &'a ResolvedTarget,
         cached: &CachedPackages,
     ) -> Result<Self> {
         let entries = declared_entries(flat, locked);

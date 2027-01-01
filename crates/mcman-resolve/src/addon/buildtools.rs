@@ -6,28 +6,22 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{
         buildtools::{BuildToolsAddon, ServerSoftware},
-        download::DownloadAddon,
         github::GitHubAddon,
         AddonSource,
     },
-    lockfile::Entry,
-    package::{
-        artifact::PackageArtifact,
-        build::{
-            steps::{execute::ExecuteStep, BuildStep},
-            PackageBuild,
-        },
-        recipe::BuildRecipe,
-        source::PinnedInput,
-        ResolvedPackage,
+    lockfile::{Entry, File},
+    package::build::{
+        steps::{execute::ExecuteStep, BuildStep},
+        PackageBuild,
     },
     platform::{Platform, PlatformKind},
 };
 
 use crate::{
-    addon::{exact, github, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{
+        exact, github, written_platform, AddonBuild, ResolveAddon, ResolveContext, ResolvedAddon,
+    },
     error::ProviderError,
-    Resolved,
 };
 
 #[async_trait]
@@ -47,14 +41,16 @@ impl ResolveAddon for BuildToolsAddon {
         };
 
         let (_, jar) = github::resolve_download(context, &build_tools_release()?).await?;
-        let package = build_tools_package(jar, self.software, &build, &version)?;
+        let output = vec![File::at(server_jar(self.software, &version)?)];
         let resolved = AddonSource::BuildTools(Self {
             software: self.software,
             version: Some(version),
             build: Some(build),
         });
+        let mut resolved = ResolvedAddon::new(resolved, output);
+        resolved.entry = resolved.entry.with_input_download(&jar);
 
-        Ok(Resolved::new(resolved, package))
+        Ok(resolved)
     }
 
     fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
@@ -72,17 +68,15 @@ impl ResolveAddon for BuildToolsAddon {
         asked_about
     }
 
-    fn packages_from_lock(
-        &self,
-        entry: &Entry,
-        _platforms: &[Platform],
-    ) -> Option<Vec<ResolvedPackage>> {
-        let jar = entry.input_download()?;
-        let build = self.build.as_deref()?;
-        let version = self.version.as_deref()?;
-        let package = build_tools_package(jar, self.software, build, version).ok()?;
+    fn build(&self, _entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
+        let (Some(build), Some(version)) = (&self.build, &self.version) else {
+            return Ok(None);
+        };
 
-        Some(vec![package])
+        Ok(Some(AddonBuild {
+            steps: run_build_tools(self.software, build, version)?,
+            launcher_profile: None,
+        }))
     }
 }
 
@@ -117,13 +111,16 @@ fn build_tools_release() -> Result<GitHubAddon, ProviderError> {
     })
 }
 
-fn build_tools_package(
-    build_tools: DownloadAddon,
+fn server_jar(software: ServerSoftware, version: &str) -> Result<RelativePath, ProviderError> {
+    Ok(RelativePath::parse(&format!("{software}-{version}.jar"))?)
+}
+
+fn run_build_tools(
     software: ServerSoftware,
     build: &str,
     version: &str,
-) -> Result<ResolvedPackage, ProviderError> {
-    let server_jar = format!("{software}-{version}.jar");
+) -> Result<PackageBuild, ProviderError> {
+    let server_jar = server_jar(software, version)?.to_string();
     let mut arguments = vec!["-jar", BUILD_TOOLS_JAR, "--nogui", "--rev", build];
     match software {
         ServerSoftware::Spigot => arguments.extend(["--final-name", &server_jar]),
@@ -131,21 +128,9 @@ fn build_tools_package(
         // craftbukkit-<Minecraft version>.jar
         ServerSoftware::CraftBukkit => arguments.extend(["--compile", software.into_str()]),
     }
+    let arguments = arguments.into_iter().map(str::to_owned).collect();
 
-    Ok(ResolvedPackage {
-        inputs: vec![PinnedInput::Download(build_tools)],
-        recipe: BuildRecipe {
-            build: Some(PackageBuild {
-                steps: vec![BuildStep::Execute(ExecuteStep::new(
-                    "java",
-                    arguments.into_iter().map(str::to_owned).collect(),
-                ))],
-            }),
-            artifacts: vec![PackageArtifact {
-                from: RelativePath::parse(&server_jar)?,
-                to: None,
-            }],
-        },
-        ..ResolvedPackage::default()
+    Ok(PackageBuild {
+        steps: vec![BuildStep::Execute(ExecuteStep::new("java", arguments))],
     })
 }

@@ -5,7 +5,7 @@ use mcman_model::{
         download::DownloadAddon, git::abbreviated_commit, modrinth::looks_like_version_id,
         AddonSource,
     },
-    package::{source::PinnedInput, ResolvedPackage},
+    lockfile::Entry,
 };
 
 fn source_of_file_at(url: &str) -> Option<AddonSource> {
@@ -19,41 +19,42 @@ fn source_of_file_at(url: &str) -> Option<AddonSource> {
     names_a_file.then_some(source)
 }
 
-pub struct PackageDownloads<'a> {
-    pub main: Option<&'a DownloadAddon>,
+pub struct EntryDownloads {
+    pub main: Option<DownloadAddon>,
     pub source_in_url: Option<AddonSource>,
     pub file_names: Vec<String>,
     pub project_in_name: Option<String>,
     pub commit: Option<String>,
 }
 
-impl<'a> PackageDownloads<'a> {
-    pub fn of(packages: &'a [ResolvedPackage]) -> Self {
-        let downloads: Vec<&DownloadAddon> = packages
-            .iter()
-            .flat_map(ResolvedPackage::downloads)
-            .collect();
-        let main = downloads.first().copied();
+impl EntryDownloads {
+    pub fn of(entry: &Entry) -> Self {
+        let downloads: Vec<DownloadAddon> =
+            entry.downloads().chain(entry.input_downloads()).collect();
         let file_names = downloads
             .iter()
             .filter_map(|download| download.path.file_name())
             .map(str::to_owned)
             .collect();
+        let main = downloads.into_iter().next();
         let project_in_name = main
+            .as_ref()
             .and_then(|download| download.path.file_name())
             .map(|name| FileName::read(name).project.to_owned());
 
         Self {
+            source_in_url: main
+                .as_ref()
+                .and_then(|download| source_of_file_at(&download.url)),
             main,
-            source_in_url: main.and_then(|download| source_of_file_at(&download.url)),
             file_names,
             project_in_name,
-            commit: commit_of(packages),
+            commit: commit_of(entry),
         }
     }
 
     pub fn folder_under(&self, directory: &RelativePath) -> RelativePath {
-        match self.main {
+        match &self.main {
             Some(download) => directory.join(&download.path.parent().unwrap_or_default()),
             None => directory.clone(),
         }
@@ -70,11 +71,18 @@ impl<'a> PackageDownloads<'a> {
     }
 }
 
-fn commit_of(packages: &[ResolvedPackage]) -> Option<String> {
-    let mut inputs = packages.iter().flat_map(|package| &package.inputs);
+fn commit_of(entry: &Entry) -> Option<String> {
+    let inputs = entry
+        .input
+        .values()
+        .filter_map(|input| input.addon.as_ref());
 
-    inputs.find_map(|input| match input {
-        PinnedInput::Git(git) => Some(abbreviated_commit(&git.commit).to_owned()),
+    inputs.chain(&entry.addon).find_map(|addon| match addon {
+        AddonSource::Git(git) => {
+            let commit = git.rev.as_deref()?;
+
+            Some(abbreviated_commit(commit).to_owned())
+        }
         _ => None,
     })
 }
@@ -98,9 +106,8 @@ fn version_of_source(source: &AddonSource) -> Option<String> {
     }
 }
 
-pub(crate) fn version_label(source: &AddonSource, packages: &[ResolvedPackage]) -> Option<String> {
-    packages.first()?;
-    let downloads = PackageDownloads::of(packages);
+pub(crate) fn version_label(source: &AddonSource, entry: &Entry) -> Option<String> {
+    let downloads = EntryDownloads::of(entry);
 
     downloads.version(Some(source)).or_else(|| {
         let file_name = downloads.file_names.first()?;

@@ -2,7 +2,7 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_model::{addons::download::DownloadAddon, lockfile::PackageEntry, manifest::PackFormat};
+use mcman_model::{addons::download::DownloadAddon, manifest::PackFormat, target::TargetEntry};
 use mcman_modpack::{
     packwiz::{
         PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
@@ -25,8 +25,8 @@ use mcman_resolve::{
     package_cache::object_file::ObjectFile,
 };
 
-pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
-    entry.package.plain_downloads().is_none()
+pub fn needs_files(entry: &TargetEntry) -> bool {
+    entry.plain_downloads().is_none()
 }
 
 pub struct PackwizFiles {
@@ -106,17 +106,22 @@ fn as_listed_metafile(
     checksums: &Checksums,
 ) -> PackwizListedMetafile {
     match identified {
-        Some(IdentifiedFile::CurseForge { project, file }) => {
+        Some(IdentifiedFile::CurseForge {
+            project,
+            project_id,
+            file,
+        }) => {
             let update = PackwizCurseForgeUpdate {
-                project_id: project.id,
+                project_id: *project_id,
                 file_id: *file,
+            };
+            let name = match project {
+                Some(project) => project.name.clone(),
+                None => metafile.name.clone(),
             };
 
             PackwizListedMetafile::OnCurseForge(as_curseforge_metafile(
-                metafile,
-                project.name.clone(),
-                update,
-                checksums,
+                metafile, name, update, checksums,
             ))
         }
         Some(IdentifiedFile::Modrinth { project, version }) => {

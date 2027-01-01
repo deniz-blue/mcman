@@ -1,106 +1,129 @@
 use mcman_model::{
     flat::FlatTarget,
-    lockfile::{Locked, LockedTarget},
+    lockfile::{Entry, Lockfile},
+    manifest::{EntryNodeKind, Include},
+    platform::Platform,
+    target::{ResolvedTarget, TargetEntry},
 };
 
 use crate::{
     error::ResolveError,
-    jobs::{EntryResults, Failures, LockedOrPending, SharedEntries},
-    targets::{
-        entry::ResolvableEntry,
-        plan::{PlannedTarget, ResolvePlan, ResolvedEntries, TargetEntry},
-    },
+    jobs::{EntryResults, Failures, LockedOrPending},
+    locking::LockKey,
+    placement::Placement,
+    reuse::EntryName,
+    targets::plan::{Planned, PlannedTarget, ResolvedEntries},
 };
 
 pub(super) struct TargetLockBuilder<'a> {
     pub failures: &'a mut Failures,
-    pub resolve_plan: &'a ResolvePlan<'a>,
     pub resolved_entries: &'a ResolvedEntries,
+    pub lockfile: &'a mut Lockfile,
     pub target: usize,
 }
 
 impl TargetLockBuilder<'_> {
-    pub fn build(mut self, target: &FlatTarget, planned: PlannedTarget) -> Option<LockedTarget> {
-        let (resolve_plan, resolved_entries) = (self.resolve_plan, self.resolved_entries);
-
-        Some(LockedTarget {
-            name: target.target.name.clone(),
-            platforms: planned.platforms,
-            addons: self.locked_entries(
-                planned.addons,
-                &resolve_plan.addons,
-                &resolved_entries.addons,
-            ),
-            includes: self.locked_entries(
-                planned.includes,
-                &resolve_plan.includes,
-                &resolved_entries.includes,
-            ),
-            packages: self.locked_entries(
-                planned.packages,
-                &resolve_plan.packages,
-                &resolved_entries.packages,
-            ),
-        })
-    }
-
-    fn locked_entries<K: ResolvableEntry>(
-        &mut self,
-        target_entries: Vec<TargetEntry<K::Resolved>>,
-        shared_entries: &SharedEntries<K>,
-        results: &EntryResults<Locked<K::Resolved>>,
-    ) -> Vec<Locked<K::Resolved>> {
-        target_entries
-            .into_iter()
-            .filter_map(|target_entry| self.locked_entry(target_entry, shared_entries, results))
-            .collect()
-    }
-
-    fn locked_entry<K: ResolvableEntry>(
-        &mut self,
-        target_entry: TargetEntry<K::Resolved>,
-        shared_entries: &SharedEntries<K>,
-        results: &EntryResults<Locked<K::Resolved>>,
-    ) -> Option<Locked<K::Resolved>> {
-        let TargetEntry {
-            held,
-            lock,
-            meta,
-            directory,
-        } = target_entry;
-        let placed = |locked: Locked<K::Resolved>| {
-            let locked = Locked {
-                directory: directory.clone(),
-                ..locked
-            };
-
-            match &meta {
-                Some(meta) => locked.with_meta(meta),
-                None => locked,
-            }
+    pub fn build(mut self, target: &FlatTarget, planned: PlannedTarget<'_>) -> ResolvedTarget {
+        let platforms = planned.platforms;
+        let placement = Placement {
+            platforms: &platforms,
+            side: target.target.kind.side(),
         };
-        let held = held.map(placed);
+        self.lock_platforms(target, &platforms);
+        let resolved = self.resolved_entries;
+        let mut entries = Vec::new();
+
+        for planned in planned.uses {
+            let addon = &planned.declared.value;
+            let Some(contents) = self.answer(planned.lock, planned.held, &resolved.uses) else {
+                continue;
+            };
+            if addon.source.is_pinned_by_lockfile() {
+                let stored = placement.stored_use(addon, &contents);
+                self.lockfile.add(planned.key, stored);
+            }
+            entries.push(placement.used(addon, &planned.directory, contents));
+        }
+        for planned in planned.includes {
+            entries.extend(self.included(&placement, planned));
+        }
+        for planned in planned.packages {
+            let package = &planned.declared.value;
+            let Some(contents) = self.answer(planned.lock, planned.held, &resolved.packages) else {
+                continue;
+            };
+            let stored = placement.stored_package(package, &contents);
+            self.lockfile.add(planned.key, stored);
+            entries.push(placement.packaged(package, &planned.directory, contents));
+        }
+
+        ResolvedTarget {
+            name: target.target.name.clone(),
+            entries,
+            platforms,
+        }
+    }
+
+    fn lock_platforms(&mut self, target: &FlatTarget, platforms: &[Platform]) {
+        let written = target
+            .scope
+            .platforms
+            .iter()
+            .map(|platform| &platform.value);
+
+        for written in written.filter(|platform| platform.needs_lookup()) {
+            if let Some(answer) = Platform::of_kind(platforms, written.kind) {
+                let key = written.lock_key(platforms);
+                self.lockfile.add(key, Entry::of_platform(answer));
+            }
+        }
+    }
+
+    fn included(
+        &mut self,
+        placement: &Placement<'_>,
+        planned: Planned<'_, Include>,
+    ) -> Vec<TargetEntry> {
+        let include = &planned.declared.value;
+        let results = &self.resolved_entries.includes;
+        let Some(contents) = self.answer(planned.lock, planned.held, results) else {
+            return Vec::new();
+        };
+
+        match placement.included(include, &contents) {
+            Ok(entries) => {
+                let stored = placement.stored_include(include, &contents);
+                self.lockfile.add(planned.key, stored);
+                entries
+            }
+            Err(source) => {
+                let label = EntryNodeKind::Include.label(include);
+                let error = ResolveError::provider(&label, planned.declared.span, source);
+                let failure = self.failures.add(include.entry_name(), error);
+                self.failures.hit(failure, self.target);
+                Vec::new()
+            }
+        }
+    }
+
+    fn answer(
+        &mut self,
+        lock: LockedOrPending<Entry>,
+        held: Option<Entry>,
+        results: &EntryResults<Entry>,
+    ) -> Option<Entry> {
         let shared_entry = match lock {
-            LockedOrPending::Locked(locked) => return Some(placed(locked)),
+            LockedOrPending::Locked(locked) => return Some(locked),
             LockedOrPending::Pending(shared_entry) => shared_entry,
         };
-        let failure = match &results[shared_entry] {
-            None => return held,
-            Some(Err(failure)) => *failure,
-            Some(Ok(resolved)) => {
-                let now = placed(resolved.clone());
-                let key = &shared_entries.get(shared_entry).key;
-                let may_differ =
-                    !key.must_match_the_lockfile() || self.resolve_plan.reuse.resolves();
-                if may_differ || held.as_ref() == Some(&now) {
-                    return Some(now);
-                }
-                let error = ResolveError::not_locked(&key.label(), key.span());
-                self.failures.add(key.name(), error)
-            }
-        };
-        self.failures.hit(failure, self.target);
 
-        held
+        match &results[shared_entry] {
+            None => held,
+            Some(Ok(resolved)) => Some(resolved.clone()),
+            Some(Err(failure)) => {
+                self.failures.hit(*failure, self.target);
+                held
+            }
+        }
     }
 }

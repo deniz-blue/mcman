@@ -2,15 +2,14 @@ use std::collections::{HashMap, HashSet};
 
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
-    lockfile::PackageEntry,
-    package::{
-        artifact::PackageArtifact, folder::PinnedFolder, source::PinnedInput, ResolvedPackageHash,
-    },
+    addons::AddonSource,
+    target::{ContentsHash, DeclaredAs, TargetEntry},
 };
 use mcman_output::{TaskHandle, TaskReporter};
-use miette::{bail, miette, Result};
+use miette::{miette, Result};
 
 use crate::{
+    addon::{AddonBuild, ResolveAddon},
     affected_targets::bracketed_unless_all,
     broken::{BrokenEntries, BrokenEntry},
     concurrency::join_at_most,
@@ -20,29 +19,26 @@ use crate::{
 mod build;
 pub mod download;
 pub(crate) mod extract;
+mod fetch;
 pub mod object_file;
 mod workspace;
 
 use crate::package_cache::object_file::ObjectFile;
-use crate::package_cache::{
-    download::{download_object, find_or_copy_into_store},
-    extract::extract_artifacts,
-    workspace::build_in_workspace,
-};
+use crate::package_cache::{fetch::Sources, workspace::build_in_workspace};
 
-pub struct CachedPackages(HashMap<ResolvedPackageHash, Vec<ObjectFile>>);
+pub struct CachedPackages(HashMap<ContentsHash, Vec<ObjectFile>>);
 
 impl CachedPackages {
-    pub fn files_of(&self, entry: &PackageEntry<'_>) -> Result<&[ObjectFile]> {
+    pub fn files_of(&self, entry: &TargetEntry) -> Result<&[ObjectFile]> {
         self.0
-            .get(&entry.id)
+            .get(&entry.contents_hash())
             .map(Vec::as_slice)
             .ok_or_else(|| miette!("`{}` is missing from the package cache", entry.label))
     }
 
-    pub fn find_file(&self, entry: &PackageEntry<'_>, path: &RelativePath) -> Option<&ObjectFile> {
+    pub fn find_file(&self, entry: &TargetEntry, path: &RelativePath) -> Option<&ObjectFile> {
         self.0
-            .get(&entry.id)?
+            .get(&entry.contents_hash())?
             .iter()
             .find(|file| file.path == *path)
     }
@@ -50,7 +46,7 @@ impl CachedPackages {
 
 pub struct TargetPackages<'a> {
     pub manifest: Location,
-    pub targets: &'a [(&'a str, Vec<PackageEntry<'a>>)],
+    pub targets: &'a [(&'a str, Vec<&'a TargetEntry>)],
     pub target_count: usize,
 }
 
@@ -58,7 +54,7 @@ impl TargetPackages<'_> {
     pub async fn cache(
         &self,
         ctx: &AppContext,
-        is_wanted: impl Fn(&PackageEntry<'_>) -> bool,
+        is_wanted: impl Fn(&TargetEntry) -> bool,
         reporter: &TaskReporter,
         broken: &mut BrokenEntries,
     ) -> CachedPackages {
@@ -66,29 +62,29 @@ impl TargetPackages<'_> {
         let wanted = self
             .targets
             .iter()
-            .flat_map(|(_, entries)| entries)
+            .flat_map(|(_, entries)| entries.iter().copied())
             .filter(|entry| is_wanted(entry));
-        let tasks = unique_packages(wanted).into_iter().map(|entry| {
-            let note = bracketed_unless_all(&self.users_of(&entry.id), self.target_count);
+        let tasks = unique_entries(wanted).into_iter().map(|(hash, entry)| {
+            let note = bracketed_unless_all(&self.users_of(&hash), self.target_count);
 
             async move {
                 let cached = cache_package(ctx, &self.manifest, entry, parent, note).await;
 
-                (entry, cached)
+                (hash, entry, cached)
             }
         });
         let results = join_at_most(CONCURRENCY, tasks).await;
 
         let mut cached = HashMap::new();
-        for (entry, result) in results {
+        for (hash, entry, result) in results {
             match result {
                 Ok(files) => {
-                    cached.insert(entry.id.clone(), files);
+                    cached.insert(hash, files);
                 }
                 Err(error) => broken.push(BrokenEntry {
                     name: entry.label.clone(),
                     targets: self
-                        .users_of(&entry.id)
+                        .users_of(&hash)
                         .into_iter()
                         .map(str::to_owned)
                         .collect(),
@@ -100,10 +96,10 @@ impl TargetPackages<'_> {
         CachedPackages(cached)
     }
 
-    fn users_of(&self, id: &ResolvedPackageHash) -> Vec<&str> {
+    fn users_of(&self, hash: &ContentsHash) -> Vec<&str> {
         self.targets
             .iter()
-            .filter(|(_, entries)| entries.iter().any(|entry| entry.id == *id))
+            .filter(|(_, entries)| entries.iter().any(|entry| entry.contents_hash() == *hash))
             .map(|(target, _)| *target)
             .collect()
     }
@@ -111,81 +107,94 @@ impl TargetPackages<'_> {
 
 pub async fn packages_in_store(
     ctx: &AppContext,
-    entries: &[PackageEntry<'_>],
+    entries: &[&TargetEntry],
 ) -> Result<Option<CachedPackages>> {
     let mut cached = HashMap::new();
 
-    for entry in unique_packages(entries) {
-        let Some(files) = cached_files(ctx, &entry.id).await? else {
+    for (hash, _) in unique_entries(entries.iter().copied()) {
+        let Some(files) = cached_files(ctx, &hash).await? else {
             return Ok(None);
         };
-        cached.insert(entry.id.clone(), files);
+        cached.insert(hash, files);
     }
 
     Ok(Some(CachedPackages(cached)))
 }
 
-fn unique_packages<'a, 'e: 'a>(
-    entries: impl IntoIterator<Item = &'a PackageEntry<'e>>,
-) -> Vec<&'a PackageEntry<'e>> {
+fn unique_entries<'a>(
+    entries: impl Iterator<Item = &'a TargetEntry>,
+) -> Vec<(ContentsHash, &'a TargetEntry)> {
     let mut seen = HashSet::new();
 
     entries
-        .into_iter()
-        .filter(|entry| seen.insert(&entry.id))
+        .map(|entry| (entry.contents_hash(), entry))
+        .filter(|(hash, _)| seen.insert(hash.clone()))
         .collect()
 }
 
 pub async fn cache_package(
     ctx: &AppContext,
     manifest: &Location,
-    entry: &PackageEntry<'_>,
+    entry: &TargetEntry,
     parent: &TaskHandle,
     note: Option<String>,
 ) -> Result<Vec<ObjectFile>> {
-    if let Some(files) = cached_files(ctx, &entry.id).await? {
+    let hash = entry.contents_hash();
+    if let Some(files) = cached_files(ctx, &hash).await? {
         return Ok(files);
     }
 
-    let package = entry.package;
-    let needs_workspace = package.recipe.build.is_some()
-        || package
-            .inputs
-            .iter()
-            .any(|input| matches!(input, PinnedInput::Git(_)));
+    let row = || {
+        let task = parent.task(entry.label.clone());
+        if let Some(note) = &note {
+            task.annotate(note.clone());
+        }
 
-    let objects = if needs_workspace {
-        let task = row_of(entry, parent, note.as_deref());
-        build_in_workspace(ctx, manifest, entry, task).await?
+        task
+    };
+    let build = build_of(entry)?;
+    let objects = if build.is_some() || checks_out(entry) {
+        build_in_workspace(ctx, manifest, entry, build, row()).await?
     } else {
-        store_without_workspace(ctx, manifest, entry, parent, note.as_deref()).await?
+        let sources = Sources {
+            ctx,
+            manifest,
+            entry,
+            parent,
+        };
+
+        sources.outputs(row).await?
     };
 
-    ctx.store
-        .packages()
-        .write_record(&entry.id.0, &objects)
-        .await?;
+    ctx.store.packages().write_record(&hash.0, &objects).await?;
 
     Ok(objects)
 }
 
-fn row_of(entry: &PackageEntry<'_>, parent: &TaskHandle, note: Option<&str>) -> TaskHandle {
-    let task = parent.task(entry.label.clone());
-    if let Some(note) = note {
-        task.annotate(note);
-    }
-
-    task
+fn build_of(entry: &TargetEntry) -> Result<Option<AddonBuild>> {
+    Ok(match (&entry.declared_as, &entry.contents.addon) {
+        (DeclaredAs::Use, Some(addon)) => addon.build(&entry.contents)?,
+        (DeclaredAs::Package(_), _) => entry.build().map(|steps| AddonBuild {
+            steps: steps.clone(),
+            launcher_profile: None,
+        }),
+        (DeclaredAs::Use, None) | (DeclaredAs::Include(_), _) => None,
+    })
 }
 
-async fn cached_files(
-    ctx: &AppContext,
-    id: &ResolvedPackageHash,
-) -> Result<Option<Vec<ObjectFile>>> {
+fn checks_out(entry: &TargetEntry) -> bool {
+    let inputs = entry.contents.input.values();
+
+    inputs
+        .chain([&entry.contents])
+        .any(|held| matches!(held.addon, Some(AddonSource::Git(_))))
+}
+
+async fn cached_files(ctx: &AppContext, hash: &ContentsHash) -> Result<Option<Vec<ObjectFile>>> {
     let Some(objects) = ctx
         .store
         .packages()
-        .read_record::<Vec<ObjectFile>>(&id.0)
+        .read_record::<Vec<ObjectFile>>(&hash.0)
         .await?
     else {
         return Ok(None);
@@ -196,104 +205,6 @@ async fn cached_files(
     }
 
     Ok(Some(objects))
-}
-
-async fn store_without_workspace(
-    ctx: &AppContext,
-    manifest: &Location,
-    entry: &PackageEntry<'_>,
-    parent: &TaskHandle,
-    note: Option<&str>,
-) -> Result<Vec<ObjectFile>> {
-    let mut input_files = Vec::new();
-    let mut archives = Vec::new();
-
-    for input in &entry.package.inputs {
-        match input {
-            PinnedInput::Download(download) => input_files.push(ObjectFile {
-                path: download.path.clone(),
-                object: download_object(ctx, download, parent).await?,
-                executable: false,
-            }),
-            PinnedInput::Folder(folder) => {
-                input_files.extend(store_folder_files(ctx, manifest, folder).await?);
-            }
-            PinnedInput::Archive(archive) => archives.push(archive),
-            PinnedInput::Text(text) => input_files.push(ObjectFile {
-                path: text.path.clone(),
-                object: ctx
-                    .store
-                    .objects()
-                    .put_bytes(text.contents.as_bytes())
-                    .await?,
-                executable: false,
-            }),
-            PinnedInput::Profile(profile) => {
-                let text = ctx.fabric_profile_text(profile).await?;
-                input_files.push(ObjectFile {
-                    path: profile.path.clone(),
-                    object: ctx.store.objects().put_bytes(text.as_bytes()).await?,
-                    executable: false,
-                });
-            }
-            PinnedInput::Git(_) => {
-                bail!(
-                    "`{}` has a `git` input, which needs a workspace",
-                    entry.label
-                );
-            }
-        }
-    }
-
-    let artifacts = &entry.package.recipe.artifacts;
-    if artifacts.is_empty() {
-        return Ok(input_files);
-    }
-
-    let mut files = Vec::new();
-    let mut in_archive: Vec<PackageArtifact> = Vec::new();
-    for artifact in artifacts {
-        match input_files.iter().find(|file| file.path == artifact.from) {
-            Some(file) => files.push(ObjectFile {
-                path: artifact.destination(),
-                ..file.clone()
-            }),
-            None => in_archive.push(artifact.clone()),
-        }
-    }
-
-    match (archives.as_slice(), in_archive.first()) {
-        (_, None) => {}
-        ([archive], Some(_)) => {
-            let task = row_of(entry, parent, note);
-            files.extend(extract_artifacts(ctx, manifest, archive, &in_archive, task).await?);
-        }
-        (_, Some(missing)) => {
-            bail!("`{}` has no input file `{}`", entry.label, missing.from);
-        }
-    }
-
-    Ok(files)
-}
-
-async fn store_folder_files(
-    ctx: &AppContext,
-    manifest: &Location,
-    folder: &PinnedFolder,
-) -> Result<Vec<ObjectFile>> {
-    let mut stored = Vec::new();
-
-    for file in &folder.files {
-        let source = manifest.join(&folder.location_of(file))?;
-
-        stored.push(ObjectFile {
-            path: file.destination.clone(),
-            object: find_or_copy_into_store(ctx, &source, Some(&file.checksums)).await?,
-            executable: file.executable,
-        });
-    }
-
-    Ok(stored)
 }
 
 async fn all_in_store(ctx: &AppContext, files: &[ObjectFile]) -> Result<bool> {

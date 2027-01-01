@@ -1,5 +1,5 @@
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{addons::AddonSource, lockfile::PackageEntry, manifest::PackFormat};
+use mcman_model::{addons::AddonSource, manifest::PackFormat, target::TargetEntry};
 use mcman_modpack::curseforge::{CurseForgeHeader, CurseForgeManifestFile, CurseForgeWriter};
 use miette::{bail, Result};
 
@@ -20,14 +20,14 @@ pub struct CurseForgeExport {
     pub not_on_curseforge: Vec<RelativePath>,
 }
 
-pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
-    let Some(downloads) = entry.package.plain_downloads() else {
+pub fn needs_files(entry: &TargetEntry) -> bool {
+    let Some(downloads) = entry.plain_downloads() else {
         return true;
     };
-    let is_on_curseforge = matches!(entry.addon, Some(AddonSource::CurseForge(_)));
 
-    downloads.into_iter().any(|download| {
+    downloads.iter().enumerate().any(|(index, download)| {
         let installed_at = entry.directory.join(&download.path);
+        let is_on_curseforge = matches!(entry.addon_of(index), Some(AddonSource::CurseForge(_)));
 
         !is_on_curseforge || !is_in_a_launcher_folder(&installed_at)
     })
@@ -60,11 +60,14 @@ pub async fn export(
     let identified = IdentifiedFiles::find(ctx, &on_curseforge).await?;
 
     for file in files {
-        let found = listable(file).and_then(|file| identified.of(file.download));
+        let found = listable(file).and_then(|file| identified.of(&file.download));
 
-        if let Some(IdentifiedFile::CurseForge { project, file }) = found {
+        if let Some(IdentifiedFile::CurseForge {
+            project_id, file, ..
+        }) = found
+        {
             listed.push(CurseForgeManifestFile {
-                project_id: project.id,
+                project_id: *project_id,
                 file_id: *file,
                 required: true,
             });

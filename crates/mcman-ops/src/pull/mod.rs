@@ -151,10 +151,7 @@ pub async fn find_changes(
         .await?
         .targets_unless_broken(&target)?;
     let locked = locked_target(&targets, &target)?;
-    let listed = [(
-        target.as_str(),
-        locked.package_entries(kind.side()).collect(),
-    )];
+    let listed = [(target.as_str(), locked.entries_on(kind.side()).collect())];
     let packages = TargetPackages {
         manifest: Location::Path(project.manifest_path.clone()),
         targets: &listed,

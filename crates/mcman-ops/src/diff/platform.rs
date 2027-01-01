@@ -1,6 +1,6 @@
 use mcman_model::{
-    lockfile::LockedTarget,
     platform::{Platform, PlatformKind},
+    target::ResolvedTarget,
 };
 use mcman_resolve::identified::IdentifiedFiles;
 
@@ -16,7 +16,7 @@ pub enum PlatformChange {
 impl Compared for Platform {
     type Change = PlatformChange;
 
-    fn all_in(target: &LockedTarget, _: &IdentifiedFiles) -> Vec<Self> {
+    fn all_in(target: &ResolvedTarget, _: &IdentifiedFiles) -> Vec<Self> {
         target.platforms.clone()
     }
 

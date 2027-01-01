@@ -1,5 +1,5 @@
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_model::{addons::download::DownloadAddon, lockfile::PackageEntry, manifest::PackFormat};
+use mcman_model::{addons::download::DownloadAddon, manifest::PackFormat, target::TargetEntry};
 use mcman_modpack::packweave::{
     PackweaveContent, PackweaveContentType, PackweavePackBuilder, PackweavePackHeader,
     PackweaveProvider, PackweaveSource,
@@ -16,8 +16,8 @@ use mcman_resolve::{
     package_cache::object_file::ObjectFile,
 };
 
-pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
-    match entry.package.plain_downloads() {
+pub fn needs_files(entry: &TargetEntry) -> bool {
+    match entry.plain_downloads() {
         Some(downloads) => downloads.into_iter().any(|download| {
             let installed_at = entry.directory.join(&download.path);
 

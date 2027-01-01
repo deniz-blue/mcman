@@ -1,8 +1,8 @@
 use mcman_kdl::{KdlNamedNode, KdlNode};
 use mcman_model::{
-    addons::AddonSource,
+    addons::{AddonMeta, AddonSource},
     lockfile::{key_of, line_of},
-    manifest::{EntryNodeKind, Include, IncludedFrom, Package},
+    manifest::{Exclude, Include, IncludedFrom, IncludedPack, Package},
     platform::{Platform, PlatformKind},
 };
 
@@ -59,29 +59,55 @@ impl LockKey for AddonSource {
     }
 }
 
+/// The whole pack is locked, so what is excluded from it is not part of its key.
 impl LockKey for Include {
     fn line_node(&self) -> KdlNode {
-        self.to_named_kdl()
+        let whole = IncludedPack {
+            excludes: Vec::new(),
+            ..self.pack().clone()
+        };
+
+        self.kind().holding(whole).to_named_kdl()
     }
 
     fn asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
-        match self.pack().from {
-            IncludedFrom::Use(_) => platforms.to_vec(),
+        match &self.pack().from {
+            IncludedFrom::Use(source) => source.asked_about(platforms),
             IncludedFrom::Location(_) => Vec::new(),
         }
     }
 }
 
+impl LockKey for Exclude {
+    fn line_node(&self) -> KdlNode {
+        self.to_named_kdl()
+    }
+
+    fn asked_about(&self, _platforms: &[Platform]) -> Vec<Platform> {
+        Vec::new()
+    }
+}
+
 impl LockKey for Package {
     fn line_node(&self) -> KdlNode {
-        let mut node = KdlNode::new(EntryNodeKind::Package.node_name());
-        node.push(self.name.as_str());
-        node.push(("declared", self.content_hash()));
+        let unmarked = Self {
+            meta: AddonMeta::default(),
+            ..self.clone()
+        };
 
-        node
+        unmarked.to_named_kdl()
     }
 
     fn asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
-        platforms.to_vec()
+        let mut asked_about: Vec<Platform> = Vec::new();
+        for input in &self.inputs {
+            for platform in input.value.asked_about(platforms) {
+                if !asked_about.iter().any(|held| held.kind == platform.kind) {
+                    asked_about.push(platform);
+                }
+            }
+        }
+
+        asked_about
     }
 }

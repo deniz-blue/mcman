@@ -10,9 +10,8 @@ use mcman_io::{
     location::Location,
     relative_path::RelativePath,
 };
-use mcman_model::{
-    addons::{channel::Channel, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource},
-    package::source::PinnedInput,
+use mcman_model::addons::{
+    channel::Channel, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource,
 };
 use mcman_output::TaskHandle;
 use mcman_types::Side;
@@ -131,23 +130,18 @@ async fn resolved_once(
         parent: &TaskHandle::silent(),
     };
     let resolved = addon.resolve(&context).await.into_diagnostic()?;
-    let download = resolved
-        .packages
-        .iter()
-        .flat_map(|package| &package.inputs)
-        .find_map(|input| match input {
-            PinnedInput::Download(download) => Some(download),
-            _ => None,
-        });
+    let exact = resolved.entry.addon.as_ref().unwrap_or(addon);
+    let outputs = resolved.entry.downloads();
+    let download = outputs.chain(resolved.entry.input_downloads()).next();
     let version = resolved
         .version_number
         .clone()
-        .or_else(|| version_of(&resolved.resolved));
-    let identified = match download {
+        .or_else(|| version_of(exact));
+    let identified = match &download {
         Some(download) => {
             let listed = AddonDownload {
-                addon: &resolved.resolved,
-                download,
+                addon: exact,
+                download: download.clone(),
             };
 
             IdentifiedFiles::find(ctx, &[listed])
@@ -164,7 +158,9 @@ async fn resolved_once(
             found.into_diagnostic()?.name
         }
         _ => match &identified {
-            Some(found @ IdentifiedFile::CurseForge { .. }) => found.title().to_owned(),
+            Some(found @ IdentifiedFile::CurseForge { .. }) => {
+                found.title().map_or_else(|| title_of(addon), str::to_owned)
+            }
             Some(IdentifiedFile::Modrinth { .. }) | None => title_of(addon),
         },
     };
@@ -175,7 +171,7 @@ async fn resolved_once(
         side: addon.kind().runs_only_on(),
         folder: into,
         version,
-        download: download.cloned(),
+        download,
         identified: identified.as_ref().map(IdentifiedFile::exact_addon),
     })
 }

@@ -4,14 +4,15 @@ use mcman_model::{
         curseforge::CurseForgeAddon, download::DownloadAddon, hangar::HangarAddon,
         install::InstallKind, modrinth::ModrinthAddon, AddonSource,
     },
-    lockfile::LockedTarget,
-    package::{source::PinnedInput, ResolvedPackage},
+    lockfile::{Entry, File},
+    manifest::PackFormat,
+    target::{DeclaredAs, ResolvedTarget, TargetEntry},
 };
 use mcman_types::Side;
 
 use crate::diff::{identity::AddonIdentity, Compared};
 use mcman_resolve::{
-    downloads::PackageDownloads,
+    downloads::EntryDownloads,
     file_name::{differing_parts, FileName},
     identified::{IdentifiedFile, IdentifiedFiles},
     reuse::EntryName,
@@ -36,7 +37,6 @@ enum AddonContent {
     Download(DownloadAddon),
     Commit(String),
     Archive(Checksums),
-    LocalText(String),
     LocalFile(Checksums),
 }
 
@@ -44,8 +44,7 @@ impl AddonContent {
     fn is_same_as(&self, other: &AddonContent) -> bool {
         match (self, other) {
             (Self::Download(one), Self::Download(other)) => one.is_same_file_as(other),
-            (Self::Commit(one), Self::Commit(other))
-            | (Self::LocalText(one), Self::LocalText(other)) => one == other,
+            (Self::Commit(one), Self::Commit(other)) => one == other,
             (Self::Archive(one), Self::Archive(other))
             | (Self::LocalFile(one), Self::LocalFile(other)) => one == other,
             _ => false,
@@ -129,121 +128,93 @@ impl AddonState {
                 .any(|alias| other.aliases.contains(alias))
     }
 
-    fn of_packages(
+    fn of_downloads(
         declared: Option<&AddonSource>,
-        directory: &RelativePath,
-        packages: &[ResolvedPackage],
+        entry: &TargetEntry,
         identified: &IdentifiedFiles,
-    ) -> Option<Self> {
-        let package = packages.first()?;
-        let downloads = PackageDownloads::of(packages);
-        let listed = declared.or(package.source.as_ref());
-        let found = downloads.main.and_then(|main| identified.of(main));
+    ) -> Self {
+        let downloads = EntryDownloads::of(&entry.contents);
+        let listed = declared.or_else(|| entry.addon_of(0));
+        let found = downloads.main.as_ref().and_then(|main| identified.of(main));
         let (identity, source) = identity_of(&downloads, listed, declared);
-        let title = package
+        let title = entry
             .meta
             .display_name
             .clone()
-            .or_else(|| found.map(|found| found.title().to_owned()))
+            .or_else(|| found.and_then(IdentifiedFile::title).map(str::to_owned))
             .or_else(|| title_of(&downloads, declared))
             .unwrap_or_default();
 
-        Some(Self {
+        Self {
             version: downloads.version(declared),
             page: found
                 .map(IdentifiedFile::page)
                 .or_else(|| page_of(&downloads, declared)),
             source,
-            folder: downloads.folder_under(directory),
-            side: package.meta.side(),
+            folder: downloads.folder_under(&entry.directory),
+            side: entry.meta.side(),
             identity,
             aliases: aliases_of(&downloads, &title, found, declared),
             file_names: downloads.file_names,
-            contents: contents_of(packages),
+            contents: contents_of(&entry.contents),
             title,
-        })
+        }
     }
 
-    fn all_of_target(target: &LockedTarget, identified: &IdentifiedFiles) -> Vec<AddonState> {
-        let addons = target
-            .addons
-            .iter()
-            .filter(|addon| addon.resolved.is_pinned_by_lockfile())
-            .filter_map(|addon| {
-                let declared = Some(&addon.resolved);
+    fn of_entry(entry: &TargetEntry, identified: &IdentifiedFiles) -> Option<Self> {
+        match &entry.declared_as {
+            DeclaredAs::Use => {
+                let addon = entry.contents.addon.as_ref()?;
 
-                Self::of_packages(declared, &addon.directory, &addon.packages, identified)
-            });
-
-        let included = target.includes.iter().flat_map(|include| {
-            include.packages.iter().filter_map(|package| {
-                let is_archive = package
-                    .inputs
-                    .iter()
-                    .any(|input| matches!(input, PinnedInput::Archive(_)));
-
-                if is_archive {
-                    let location = include.resolved.entry_name();
-                    Some(Self::bundled_with(&location, &include.directory, package))
-                } else if package.downloads().next().is_some() {
-                    let alone = std::slice::from_ref(package);
-
-                    Self::of_packages(None, &include.directory, alone, identified)
+                addon
+                    .is_pinned_by_lockfile()
+                    .then(|| Self::of_downloads(Some(addon), entry, identified))
+            }
+            DeclaredAs::Include(include) => {
+                if entry.contents.downloads().next().is_some() {
+                    Some(Self::of_downloads(None, entry, identified))
                 } else {
-                    None
+                    matches!(include.kind(), PackFormat::Mrpack | PackFormat::CurseForge)
+                        .then(|| Self::bundled_with(&include.entry_name(), entry))
                 }
-            })
-        });
+            }
+            DeclaredAs::Package(package) => {
+                let name = package.name.clone();
 
-        let declared = target.packages.iter().filter_map(|declared| {
-            let packages = &declared.packages;
-            let state = Self::of_packages(None, &declared.directory, packages, identified)?;
-            let name = declared.resolved.name.clone();
-
-            Some(AddonState {
-                identity: AddonIdentity::Package(name.clone()),
-                aliases: vec![normalized(&name)],
-                title: declared.packages[0]
-                    .meta
-                    .display_name
-                    .clone()
-                    .unwrap_or(name),
-                version: None,
-                page: None,
-                source: "package",
-                ..state
-            })
-        });
-
-        addons.chain(included).chain(declared).collect()
+                Some(Self {
+                    identity: AddonIdentity::Package(name.clone()),
+                    aliases: vec![normalized(&name)],
+                    title: entry.meta.display_name.clone().unwrap_or(name),
+                    version: None,
+                    page: None,
+                    source: "package",
+                    ..Self::of_downloads(None, entry, identified)
+                })
+            }
+        }
     }
 
-    fn bundled_with(pack: &str, directory: &RelativePath, package: &ResolvedPackage) -> Self {
+    fn bundled_with(pack: &str, entry: &TargetEntry) -> Self {
         let pack_name = pack.rsplit('/').next().unwrap_or(pack);
         let title = format!("Files bundled in {pack_name}");
+        let pack_files = entry.contents.input.values().flat_map(|it| &it.output);
 
         Self {
             identity: AddonIdentity::Bundled {
                 pack: pack.to_owned(),
-                side: package.meta.side(),
+                side: entry.meta.side(),
             },
             aliases: Vec::new(),
             title,
             version: None,
             page: None,
             source: "pack",
-            folder: directory.clone(),
-            side: package.meta.side(),
+            folder: entry.directory.clone(),
+            side: entry.meta.side(),
             file_names: Vec::new(),
-            contents: package
-                .inputs
-                .iter()
-                .filter_map(|input| match input {
-                    PinnedInput::Archive(archive) => {
-                        Some(AddonContent::Archive(archive.checksums.clone()))
-                    }
-                    _ => None,
-                })
+            contents: pack_files
+                .filter_map(|file| file.checksums.clone())
+                .map(AddonContent::Archive)
                 .collect(),
         }
     }
@@ -252,8 +223,12 @@ impl AddonState {
 impl Compared for AddonState {
     type Change = AddonChange;
 
-    fn all_in(target: &LockedTarget, identified: &IdentifiedFiles) -> Vec<Self> {
-        Self::all_of_target(target, identified)
+    fn all_in(target: &ResolvedTarget, identified: &IdentifiedFiles) -> Vec<Self> {
+        target
+            .entries
+            .iter()
+            .filter_map(|entry| Self::of_entry(entry, identified))
+            .collect()
     }
 
     fn changes(before: Vec<Self>, after: Vec<Self>) -> Vec<AddonChange> {
@@ -306,7 +281,7 @@ impl Compared for AddonState {
 }
 
 fn identity_of(
-    downloads: &PackageDownloads<'_>,
+    downloads: &EntryDownloads,
     listed: Option<&AddonSource>,
     declared: Option<&AddonSource>,
 ) -> (AddonIdentity, &'static str) {
@@ -326,9 +301,9 @@ fn identity_of(
     }
 }
 
-fn project_of(addon: &AddonSource, downloads: &PackageDownloads<'_>) -> Option<AddonSource> {
+fn project_of(addon: &AddonSource, downloads: &EntryDownloads) -> Option<AddonSource> {
     if let AddonSource::Modrinth(declared) = addon {
-        let exact = ModrinthAddon::of_file_url(&downloads.main?.url);
+        let exact = ModrinthAddon::of_file_url(&downloads.main.as_ref()?.url);
         let id = exact.map_or_else(|| declared.id.clone(), |exact| exact.id);
 
         return Some(AddonSource::Modrinth(ModrinthAddon::new(id, None)));
@@ -344,7 +319,7 @@ fn project_of(addon: &AddonSource, downloads: &PackageDownloads<'_>) -> Option<A
     }))
 }
 
-fn title_of(downloads: &PackageDownloads<'_>, declared: Option<&AddonSource>) -> Option<String> {
+fn title_of(downloads: &EntryDownloads, declared: Option<&AddonSource>) -> Option<String> {
     match declared {
         Some(AddonSource::GitHub(_) | AddonSource::Spigot(_)) => downloads.project_in_name.clone(),
         declared => declared.and_then(title_of_source),
@@ -354,7 +329,7 @@ fn title_of(downloads: &PackageDownloads<'_>, declared: Option<&AddonSource>) ->
 }
 
 fn aliases_of(
-    downloads: &PackageDownloads<'_>,
+    downloads: &EntryDownloads,
     title: &str,
     found: Option<&IdentifiedFile>,
     declared: Option<&AddonSource>,
@@ -378,25 +353,26 @@ fn aliases_of(
     .collect()
 }
 
-fn contents_of(packages: &[ResolvedPackage]) -> Vec<AddonContent> {
-    packages
-        .iter()
-        .flat_map(|package| &package.inputs)
-        .flat_map(|input| match input {
-            PinnedInput::Download(download) => vec![AddonContent::Download(download.clone())],
-            PinnedInput::Git(git) => vec![AddonContent::Commit(git.commit.clone())],
-            PinnedInput::Text(text) => vec![AddonContent::LocalText(text.contents.clone())],
-            PinnedInput::Profile(_) => Vec::new(),
-            PinnedInput::Archive(archive) => {
-                vec![AddonContent::Archive(archive.checksums.clone())]
-            }
-            PinnedInput::Folder(folder) => folder
-                .files
-                .iter()
-                .map(|file| AddonContent::LocalFile(file.checksums.clone()))
-                .collect(),
-        })
-        .collect()
+/// What was read to make the entry, or else the files it is.
+fn contents_of(entry: &Entry) -> Vec<AddonContent> {
+    let commit = match &entry.addon {
+        Some(AddonSource::Git(git)) => git.rev.clone().map(AddonContent::Commit),
+        _ => None,
+    };
+    let held: Vec<AddonContent> = if entry.input.is_empty() {
+        entry.output.iter().filter_map(content_of).collect()
+    } else {
+        entry.input.values().flat_map(contents_of).collect()
+    };
+
+    commit.into_iter().chain(held).collect()
+}
+
+fn content_of(file: &File) -> Option<AddonContent> {
+    match file.download() {
+        Some(download) => Some(AddonContent::Download(download)),
+        None => file.checksums.clone().map(AddonContent::LocalFile),
+    }
 }
 
 fn title_of_source(source: &AddonSource) -> Option<String> {
@@ -421,9 +397,9 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
     }
 }
 
-fn page_of(downloads: &PackageDownloads<'_>, declared: Option<&AddonSource>) -> Option<String> {
+fn page_of(downloads: &EntryDownloads, declared: Option<&AddonSource>) -> Option<String> {
     let page = match &downloads.source_in_url {
-        Some(AddonSource::Hangar(_)) => HangarAddon::page_of_file(&downloads.main?.url),
+        Some(AddonSource::Hangar(_)) => HangarAddon::page_of_file(&downloads.main.as_ref()?.url),
         Some(source) => source.page(),
         None => declared?.page(),
     };

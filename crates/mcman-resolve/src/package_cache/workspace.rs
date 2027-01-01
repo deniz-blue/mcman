@@ -6,21 +6,30 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    lockfile::PackageEntry,
-    package::{source::PinnedInput, ResolvedPackage},
+    addons::AddonSource,
+    lockfile::{Entry, File},
+    target::{DeclaredAs, TargetEntry},
 };
 use mcman_output::{Amount, Outcome, TaskHandle};
-use miette::{bail, Diagnostic, IntoDiagnostic, Result};
+use miette::{bail, miette, Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
 
 use crate::{
+    addon::AddonBuild,
     context::AppContext,
     package_cache::{
-        build::{execute::ExecuteError, git::fetch_git, log::BuildLog, run_build},
-        download::{download_object, find_or_copy_into_store},
+        build::{
+            execute::ExecuteError,
+            git::{fetch_git, Checkout},
+            log::BuildLog,
+            run_build,
+        },
+        fetch::Sources,
         object_file::ObjectFile,
     },
 };
+
+const NO_PROFILES: &str = "{\"profiles\":{}}";
 
 #[derive(Debug, Error, Diagnostic)]
 #[error("building `{label}`")]
@@ -43,28 +52,40 @@ impl BuildError {
 struct Workspace<'a> {
     folder: &'a Path,
     log: BuildLog,
+    sources: Sources<'a>,
 }
 
 pub async fn build_in_workspace(
     ctx: &AppContext,
     manifest: &Location,
-    entry: &PackageEntry<'_>,
+    entry: &TargetEntry,
+    build: Option<AddonBuild>,
     task: TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
     let folder = ctx.store.tmp()?;
+    let log_path = ctx.store.packages().log_path(&entry.contents_hash().0);
     let mut workspace = Workspace {
         folder: folder.path(),
-        log: BuildLog::new(ctx.store.packages().log_path(&entry.id.0)),
+        log: BuildLog::new(log_path),
+        sources: Sources {
+            ctx,
+            manifest,
+            entry,
+            parent: &task,
+        },
     };
-    workspace.fetch_inputs(ctx, manifest, entry, &task).await?;
+    workspace.fetch_inputs().await?;
 
-    if let Some(build) = &entry.package.recipe.build {
-        run_build(build, workspace.folder, &mut workspace.log, &task)
+    if let Some(build) = build {
+        if let Some(profile) = build.launcher_profile {
+            write_atomically(&workspace.folder.join(profile), NO_PROFILES.as_bytes()).await?;
+        }
+        run_build(&build.steps, workspace.folder, &mut workspace.log, &task)
             .await
             .map_err(|source| BuildError::of(&entry.label, source))?;
     }
 
-    let files = store_artifacts(ctx, &entry.label, entry.package, workspace.folder).await?;
+    let files = store_outputs(ctx, entry, workspace.folder).await?;
     let size: u64 = files.iter().map(|file| file.object.size).sum();
     task.finish(Outcome::Built, Some(Amount::Bytes(size)));
 
@@ -72,94 +93,87 @@ pub async fn build_in_workspace(
 }
 
 impl Workspace<'_> {
-    async fn fetch_inputs(
-        &mut self,
-        ctx: &AppContext,
-        manifest: &Location,
-        entry: &PackageEntry<'_>,
-        parent: &TaskHandle,
-    ) -> Result<()> {
-        let label = &entry.label;
-        for input in &entry.package.inputs {
-            match input {
-                PinnedInput::Download(download) => {
-                    let object = download_object(ctx, download, parent).await?;
-                    ctx.store
-                        .objects()
-                        .copy(&object.key, &self.folder.join(&download.path))
-                        .await?;
+    async fn fetch_inputs(&mut self) -> Result<()> {
+        let entry = self.sources.entry;
+        match (&entry.declared_as, &entry.contents.addon) {
+            (DeclaredAs::Use, Some(AddonSource::Git(_))) => self.fetch(&entry.contents).await,
+            (DeclaredAs::Use | DeclaredAs::Package(_), _) => {
+                for input in entry.contents.input.values() {
+                    self.fetch(input).await?;
                 }
-                PinnedInput::Git(git) => {
-                    fetch_git(git, self.folder, &mut self.log, parent)
-                        .await
-                        .map_err(|source| BuildError::of(label, source))?;
-                }
-                PinnedInput::Folder(folder) => {
-                    for file in &folder.files {
-                        let source = manifest.join(&folder.location_of(file))?;
-                        let object =
-                            find_or_copy_into_store(ctx, &source, Some(&file.checksums)).await?;
-                        let destination = self.folder.join(&file.destination);
-                        ctx.store.objects().copy(&object.key, &destination).await?;
 
-                        if file.executable {
-                            make_executable(&destination).await?;
-                        }
-                    }
-                }
-                PinnedInput::Text(text) => {
-                    write_atomically(&self.folder.join(&text.path), text.contents.as_bytes())
-                        .await?;
-                }
-                PinnedInput::Profile(profile) => {
-                    let text = ctx.fabric_profile_text(profile).await?;
-                    write_atomically(&self.folder.join(&profile.path), text.as_bytes()).await?;
-                }
-                PinnedInput::Archive(archive) => {
-                    bail!(
-                "`{label}` takes the archive {}, which a package with a `build` or a `git` cannot do",
-                archive.location
-            );
-                }
+                Ok(())
             }
+            (DeclaredAs::Include(_), _) => Err(miette!("`{}` has nothing to build", entry.label)),
+        }
+    }
+
+    async fn fetch(&mut self, input: &Entry) -> Result<()> {
+        if let Some(AddonSource::Git(addon)) = &input.addon {
+            let Some(commit) = &addon.rev else {
+                bail!("`{}` has no commit locked", addon.url);
+            };
+            let checkout = Checkout {
+                url: &addon.url,
+                commit,
+                folder: &addon.path,
+            };
+
+            return fetch_git(checkout, self.folder, &mut self.log, self.sources.parent)
+                .await
+                .map_err(|source| BuildError::of(&self.sources.entry.label, source).into());
+        }
+
+        for file in &input.output {
+            self.write(input.addon.as_ref(), file).await?;
+        }
+
+        Ok(())
+    }
+
+    async fn write(&self, addon: Option<&AddonSource>, file: &File) -> Result<()> {
+        let stored = self.sources.of_addon(addon, file).await?;
+        let destination = self.folder.join(&file.path);
+        let objects = self.sources.ctx.store.objects();
+        objects.copy(&stored.object.key, &destination).await?;
+
+        if stored.executable {
+            make_executable(&destination).await?;
         }
 
         Ok(())
     }
 }
 
-async fn store_artifacts(
+/// Installers write a log named after themselves next to what they install.
+async fn store_outputs(
     ctx: &AppContext,
-    label: &str,
-    package: &ResolvedPackage,
+    entry: &TargetEntry,
     workspace: &Path,
 ) -> Result<Vec<ObjectFile>> {
     let mut files = Vec::new();
-    let input_logs: Vec<String> = package
-        .inputs
-        .iter()
-        .filter_map(|input| match input {
-            PinnedInput::Download(download) => Some(format!("{}.log", download.path.file_name()?)),
-            _ => None,
-        })
+    let input_logs: Vec<String> = entry
+        .contents
+        .input_downloads()
+        .filter_map(|download| Some(format!("{}.log", download.path.file_name()?)))
         .collect();
     let input_logs: Vec<&str> = input_logs.iter().map(String::as_str).collect();
 
-    for artifact in &package.recipe.artifacts {
-        let source = workspace.join(&artifact.from);
+    for file in &entry.contents.output {
+        let source = workspace.join(file.source());
         let Some(metadata) = metadata_if_exists(&source).await? else {
-            bail!("`{label}` left no `{}` behind", artifact.from);
+            bail!("`{}` left no `{}` behind", entry.label, file.source());
         };
 
         if !metadata.is_dir() {
-            files.push(built_file(ctx, artifact.destination(), &source).await?);
+            files.push(built_file(ctx, file.path.clone(), &source).await?);
             continue;
         }
 
-        for file in files_under(&source, &input_logs)? {
-            let inside = file.strip_prefix(&source).into_diagnostic()?;
+        for found in files_under(&source, &input_logs)? {
+            let inside = found.strip_prefix(&source).into_diagnostic()?;
             let inside = RelativePath::parse(&inside.to_string_lossy()).into_diagnostic()?;
-            files.push(built_file(ctx, artifact.destination().join(&inside), &file).await?);
+            files.push(built_file(ctx, file.path.join(&inside), &found).await?);
         }
     }
 

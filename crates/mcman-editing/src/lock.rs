@@ -4,8 +4,8 @@ use mcman_edit::{Entry, Item, Listing};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{
     addons::{download::DownloadAddon, modrinth::ModrinthAddon, AddonSource},
-    lockfile::{lockfile_path, LockedAddon, LockedTarget, Lockfile},
-    package::source::PinnedInput,
+    lockfile::{lockfile_path, Lockfile},
+    target::{DeclaredAs, ResolvedTarget, TargetEntry},
 };
 use mcman_resolve::{
     locking::{LockKey, LockedLines},
@@ -17,7 +17,7 @@ use crate::additions::version_of;
 
 #[derive(Default)]
 pub struct LockedVersions {
-    targets: Vec<LockedTarget>,
+    targets: Vec<ResolvedTarget>,
 }
 
 pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
@@ -47,7 +47,7 @@ impl LockedVersions {
         }
     }
 
-    fn found_for<'a>(&'a self, entry: &Entry, written: &AddonSource) -> Vec<&'a LockedAddon> {
+    fn found_for<'a>(&'a self, entry: &Entry, written: &AddonSource) -> Vec<&'a TargetEntry> {
         let reached = entry.group_header.as_deref();
 
         let line = written.line();
@@ -58,22 +58,23 @@ impl LockedVersions {
                 reached.is_none_or(|here| here.targets.iter().any(|it| it.name == target.name))
             })
             .filter_map(|target| {
-                target
-                    .addons
-                    .iter()
-                    .find(|locked| is_in(locked, &entry.folder) && locked.line == line)
+                target.entries.iter().find(|locked| {
+                    locked.declared_as == DeclaredAs::Use
+                        && is_in(locked, &entry.folder)
+                        && locked.label == line
+                })
             })
             .collect()
     }
 
-    fn agreed_on(&self, entry: &Entry) -> Option<&LockedAddon> {
+    fn agreed_on(&self, entry: &Entry) -> Option<&TargetEntry> {
         let written = entry.addon_item()?.listing.addon()?;
         let found = self.found_for(entry, written);
         let &locked = found.first()?;
         let download = modrinth_download(locked);
-        let agree = found
-            .iter()
-            .all(|other| other.resolved == locked.resolved && modrinth_download(other) == download);
+        let agree = found.iter().all(|other| {
+            other.contents.addon == locked.contents.addon && modrinth_download(other) == download
+        });
 
         agree.then_some(locked)
     }
@@ -82,18 +83,21 @@ impl LockedVersions {
         let Some(locked) = self.agreed_on(entry) else {
             return;
         };
+        let Some(exact) = &locked.contents.addon else {
+            return;
+        };
         let Item::Addon(addon) = &mut entry.item else {
             return;
         };
         let written = entry.version.take();
-        entry.version = written.or_else(|| version_of(&locked.resolved));
+        entry.version = written.or_else(|| version_of(exact));
         let Some(download) = modrinth_download(locked) else {
-            addon.locked = Some(locked.resolved.clone());
+            addon.locked = Some(exact.clone());
             return;
         };
         if let Listing::Addon(AddonSource::Modrinth(written)) = &addon.listing {
             addon.locked = Some(AddonSource::Modrinth(ModrinthAddon {
-                version: version_id_of(download).or_else(|| version_of(&locked.resolved)),
+                version: version_id_of(&download).or_else(|| version_of(exact)),
                 ..written.clone()
             }));
             let sha512 = download.checksum(ChecksumAlgorithm::Sha512);
@@ -115,25 +119,18 @@ impl LockedVersions {
     }
 }
 
-fn is_in(locked: &LockedAddon, folder: &str) -> bool {
+fn is_in(locked: &TargetEntry, folder: &str) -> bool {
     let directory = locked.directory.to_string();
 
     directory == folder || (directory == "." && folder.is_empty())
 }
 
-fn inputs(locked: &LockedAddon) -> impl Iterator<Item = &PinnedInput> {
-    locked.packages.iter().flat_map(|package| &package.inputs)
-}
-
-fn modrinth_download(locked: &LockedAddon) -> Option<&DownloadAddon> {
-    if !matches!(locked.resolved, AddonSource::Modrinth(_)) {
+fn modrinth_download(locked: &TargetEntry) -> Option<DownloadAddon> {
+    if !matches!(locked.contents.addon, Some(AddonSource::Modrinth(_))) {
         return None;
     }
 
-    inputs(locked).find_map(|input| match input {
-        PinnedInput::Download(download) => Some(download),
-        _ => None,
-    })
+    locked.contents.downloads().next()
 }
 
 fn version_id_of(download: &DownloadAddon) -> Option<String> {

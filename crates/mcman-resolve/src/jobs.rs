@@ -101,10 +101,6 @@ impl<Key: PartialEq> SharedEntries<Key> {
         at
     }
 
-    pub fn get(&self, at: usize) -> &SharedEntry<Key> {
-        &self.0[at]
-    }
-
     pub fn count_never_needed(&self) -> usize {
         self.0
             .iter()

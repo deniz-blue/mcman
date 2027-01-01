@@ -6,7 +6,6 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{download::DownloadAddon, hangar::HangarAddon, AddonSource},
-    package::ResolvedPackage,
     platform::{Platform, PlatformKind},
     version::LATEST,
 };
@@ -14,7 +13,6 @@ use mcman_model::{
 use crate::{
     addon::{exact, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
-    Resolved,
 };
 
 #[async_trait]
@@ -37,7 +35,7 @@ impl ResolveAddon for HangarAddon {
             version: Some(version.name),
         });
 
-        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+        Ok(ResolvedAddon::downloading(resolved, &download))
     }
 
     fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {

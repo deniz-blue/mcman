@@ -5,14 +5,10 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{
-        curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource,
+        curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonMeta, AddonSource,
         OptionalInstall,
     },
-    package::{
-        folder::{PinnedFile, PinnedFolder},
-        source::PinnedInput,
-        ResolvedPackage,
-    },
+    lockfile::File,
 };
 use mcman_modpack::packwiz::{
     metafile_name, PackwizEntry, PackwizError, PackwizListedMetafile, PackwizMetafile,
@@ -26,8 +22,8 @@ use crate::{
     context::{AppContext, CONCURRENCY},
     error::ProviderError,
     include::{
-        curseforge::{downloads_from_curseforge, CurseForgeEntry},
-        fetch_pack, folder_of, IncludedDownload, NamedPack, ReadPack,
+        curseforge::{files_from_curseforge, CurseForgeEntry},
+        fetch_pack, on_side, pack_file, NamedPack, ReadPack,
     },
 };
 
@@ -41,10 +37,14 @@ pub(super) async fn read(
         parent,
         ..
     } = *context;
-    let named = &pack.location;
     let expected = pack.checksums.as_ref();
-    let fetched = fetch_pack(ctx, manifest, named, expected).await?;
+    let fetched = fetch_pack(ctx, manifest, &pack.location, expected).await?;
     let pack_location = fetched.location.clone();
+    let sha512 = checksum_of(ChecksumAlgorithm::Sha512, &fetched.bytes)?;
+    let checksums = match pack.checksums.clone() {
+        Some(requested) => requested.merge(sha512),
+        None => sha512,
+    };
     let reader = PackwizPackReader::parse(fetched.location, &fetched.bytes)?;
     let is_for_unsup = reader.pack().versions.contains_key(UNSUP_VERSION);
     let index = reader.fetch_index(&ctx.cached_http).await?;
@@ -52,76 +52,63 @@ pub(super) async fn read(
     let tasks = index
         .entries()
         .map(|entry| resolve_entry(ctx, entry, parent));
-    let files: Vec<IncludedFile> = join_at_most(CONCURRENCY, tasks)
+    let listed: Vec<IncludedFile> = join_at_most(CONCURRENCY, tasks)
         .await
         .into_iter()
         .collect::<Result<_, _>>()?;
 
-    let mut packages: Vec<ResolvedPackage> = Vec::new();
-    let mut beside_pack = PinnedFolder {
-        location: folder_of(&named.to_string()),
-        files: Vec::new(),
-    };
-
+    let mut files = Vec::new();
+    let mut beside_pack = Vec::new();
     let mut on_curseforge = Vec::new();
 
-    for file in files {
+    for file in listed {
         match file {
-            IncludedFile::Download(package) => packages.push(package),
+            IncludedFile::Download(file) => files.push(file),
             IncludedFile::OnCurseForge(entry) => on_curseforge.push(entry),
-            IncludedFile::BesidePack(file) => beside_pack.files.push(file),
+            IncludedFile::BesidePack(file) => beside_pack.push(file),
         }
     }
 
-    packages.extend(curseforge_packages(ctx, on_curseforge).await?);
+    files.extend(curseforge_files(ctx, on_curseforge).await?);
 
     if is_for_unsup {
-        let unsup = unsup_toml_beside(ctx, &pack_location).await?;
-        beside_pack.files.retain(|file| {
-            Some(&file.destination) != unsup.as_ref().map(|unsup| &unsup.destination)
-        });
-        beside_pack.files.extend(unsup);
+        if let Some(unsup) = unsup_toml_beside(ctx, &pack_location).await? {
+            beside_pack.retain(|file| file.path != unsup.path);
+            beside_pack.push(unsup);
+        }
     }
 
-    if !beside_pack.files.is_empty() {
-        packages.push(ResolvedPackage::of_inputs(vec![PinnedInput::Folder(
-            beside_pack,
-        )]));
-    }
+    files.extend(beside_pack);
 
     Ok(ReadPack {
-        checksums: expected.cloned(),
-        packages,
+        pack: vec![pack_file(&pack.location, checksums)?],
+        files,
     })
 }
 
 enum IncludedFile {
-    Download(ResolvedPackage),
+    Download(File),
     OnCurseForge(CurseForgeEntry),
-    BesidePack(PinnedFile),
+    BesidePack(File),
 }
 
-async fn curseforge_packages(
+fn checksum_of(algorithm: ChecksumAlgorithm, bytes: &[u8]) -> Result<Checksums, ProviderError> {
+    Ok(Checksums::new(algorithm, algorithm.digest(bytes))?)
+}
+
+async fn curseforge_files(
     ctx: &AppContext,
     on_curseforge: Vec<CurseForgeEntry>,
-) -> Result<Vec<ResolvedPackage>, ProviderError> {
-    let listings: Vec<_> = on_curseforge
-        .iter()
-        .map(|entry| {
-            (
-                entry.metafile_path.clone(),
-                entry.metafile.name.clone(),
-                entry.metafile.option.clone(),
-            )
-        })
-        .collect();
-    let downloads = downloads_from_curseforge(ctx, on_curseforge).await?;
+) -> Result<Vec<File>, ProviderError> {
+    let files = files_from_curseforge(ctx, &on_curseforge).await?;
 
-    Ok(downloads
+    Ok(files
         .into_iter()
-        .zip(listings)
-        .map(|(download, (metafile, name, option))| {
-            listed_as(download.into(), &metafile, name, option)
+        .zip(on_curseforge)
+        .map(|(file, entry)| {
+            let metafile = entry.metafile;
+
+            listed_as(file, &entry.metafile_path, metafile.name, metafile.option)
         })
         .collect())
 }
@@ -129,21 +116,16 @@ async fn curseforge_packages(
 async fn unsup_toml_beside(
     ctx: &AppContext,
     pack: &Location,
-) -> Result<Option<PinnedFile>, ProviderError> {
+) -> Result<Option<File>, ProviderError> {
     let bytes = match pack.join(UNSUP_TOML)?.read_bytes(&ctx.cached_http).await {
         Ok(bytes) => bytes,
         Err(error) if error.is_not_found() => return Ok(None),
         Err(error) => return Err(error.into()),
     };
-    let algorithm = ChecksumAlgorithm::Sha256;
-    let path = RelativePath::parse(UNSUP_TOML)?;
 
-    Ok(Some(PinnedFile {
-        path_in_folder: path.as_path().to_owned(),
-        destination: path,
-        checksums: Checksums::new(algorithm, algorithm.digest(&bytes))?,
-        executable: false,
-        url: None,
+    Ok(Some(File {
+        checksums: Some(checksum_of(ChecksumAlgorithm::Sha256, &bytes)?),
+        ..File::at(RelativePath::parse(UNSUP_TOML)?)
     }))
 }
 
@@ -155,12 +137,9 @@ async fn resolve_entry(
     let path = entry.path();
 
     if !entry.is_metafile() {
-        return Ok(IncludedFile::BesidePack(PinnedFile {
-            path_in_folder: entry.path_from_pack().as_path().to_owned(),
-            destination: path.clone(),
-            checksums: entry.checksums()?,
-            executable: false,
-            url: None,
+        return Ok(IncludedFile::BesidePack(File {
+            checksums: Some(entry.checksums()?),
+            ..File::copied(entry.path_from_pack(), path.clone())
         }));
     }
 
@@ -170,18 +149,13 @@ async fn resolve_entry(
 
     let included = match metafile {
         PackwizListedMetafile::ByUrl(metafile) => {
-            let download = IncludedDownload {
-                download: to_download(&metafile, path)?,
-                side: metafile.side,
-                source: metafile.update.as_ref().and_then(listed_source),
+            let file = File {
+                addon: metafile.update.as_ref().and_then(listed_source),
+                meta: on_side(metafile.side),
+                ..to_file(&metafile, path)?
             };
 
-            IncludedFile::Download(listed_as(
-                download.into(),
-                path,
-                metafile.name,
-                metafile.option,
-            ))
+            IncludedFile::Download(listed_as(file, path, metafile.name, metafile.option))
         }
         PackwizListedMetafile::OnCurseForge(metafile) => {
             IncludedFile::OnCurseForge(CurseForgeEntry {
@@ -195,21 +169,28 @@ async fn resolve_entry(
 }
 
 fn listed_as(
-    mut package: ResolvedPackage,
+    file: File,
     metafile: &RelativePath,
     name: String,
     option: Option<PackwizOption>,
-) -> ResolvedPackage {
-    package.meta.display_name = Some(name);
-    package.meta.metafile = metafile_name(metafile).map(str::to_owned);
-    package.meta.optional = option
+) -> File {
+    let optional = option
         .filter(|option| option.optional)
         .map(|option| OptionalInstall {
             on_by_default: option.default,
             description: option.description,
         });
+    let meta = AddonMeta {
+        display_name: Some(name),
+        metafile: metafile_name(metafile).map(str::to_owned),
+        optional,
+        ..file.meta.clone().unwrap_or_default()
+    };
 
-    package
+    File {
+        meta: Some(meta),
+        ..file
+    }
 }
 
 fn listed_source(update: &PackwizMetafileUpdate) -> Option<AddonSource> {
@@ -229,18 +210,14 @@ fn listed_source(update: &PackwizMetafileUpdate) -> Option<AddonSource> {
     })
 }
 
-fn to_download(
-    metafile: &PackwizMetafile,
-    path: &RelativePath,
-) -> Result<DownloadAddon, PackwizError> {
-    Ok(DownloadAddon {
-        url: metafile.download.url.clone(),
-        path: metafile.file_path(path),
+fn to_file(metafile: &PackwizMetafile, path: &RelativePath) -> Result<File, PackwizError> {
+    Ok(File {
+        url: Some(metafile.download.url.clone()),
         checksums: Some(
             metafile
                 .checksums()
                 .map_err(PackwizError::invalid_checksums(path))?,
         ),
-        size: None,
+        ..File::at(metafile.file_path(path))
     })
 }

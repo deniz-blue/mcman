@@ -1,7 +1,7 @@
 use std::io;
 
-use mcman_io::location::Location;
-use mcman_model::package::{archive::Archive, artifact::PackageArtifact};
+use mcman_io::{checksum::Checksums, location::Location};
+use mcman_model::lockfile::File;
 use mcman_output::{Amount, Outcome, TaskHandle};
 use mcman_store::ObjectStore;
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
@@ -14,26 +14,25 @@ use crate::{
     package_cache::{download::find_or_copy_into_store, object_file::ObjectFile},
 };
 
-pub(crate) async fn extract_artifacts(
+pub(crate) async fn extract_files(
     ctx: &AppContext,
-    manifest: &Location,
-    archive: &Archive,
-    artifacts: &[PackageArtifact],
+    location: Location,
+    checksums: Option<&Checksums>,
+    files: &[File],
     task: TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
-    let location = manifest.join(&archive.location.to_string())?;
-    let stored = find_or_copy_into_store(ctx, &location, Some(&archive.checksums)).await?;
+    let stored = find_or_copy_into_store(ctx, &location, checksums).await?;
     let objects = ctx.store.objects().clone();
-    let artifacts = artifacts.to_vec();
+    let files = files.to_vec();
 
     let files: Vec<ObjectFile> = tokio::task::spawn_blocking(move || {
         let mut entries = ZipArchive::new(objects.open(&stored.key)?)
             .into_diagnostic()
             .wrap_err_with(|| format!("could not open {location}"))?;
 
-        artifacts
+        files
             .iter()
-            .map(|artifact| store_entry(&objects, &mut entries, &location, artifact))
+            .map(|file| store_entry(&objects, &mut entries, &location, file))
             .collect::<Result<_>>()
     })
     .await
@@ -49,9 +48,9 @@ fn store_entry(
     objects: &ObjectStore,
     entries: &mut ZipArchive<std::fs::File>,
     location: &Location,
-    artifact: &PackageArtifact,
+    file: &File,
 ) -> Result<ObjectFile> {
-    let name = artifact.from.to_string();
+    let name = file.source().to_string();
     let mut entry = entries
         .by_name(&name)
         .map_err(|_| miette!("{location} has no entry `{name}`"))?;
@@ -63,7 +62,7 @@ fn store_entry(
         .wrap_err_with(|| format!("could not read `{name}` from {location}"))?;
 
     Ok(ObjectFile {
-        path: artifact.destination(),
+        path: file.path.clone(),
         object: Handle::current().block_on(bridge.into_inner().finish())?,
         executable,
     })

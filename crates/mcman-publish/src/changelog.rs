@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{lockfile::LockedTarget, manifest::TargetMeta, platform::Platform};
+use mcman_model::{manifest::TargetMeta, platform::Platform, target::ResolvedTarget};
 use mcman_ops::diff::{
     addon::{AddonChange, AddonState},
     files::FileChange,
@@ -17,7 +17,7 @@ use miette::{IntoDiagnostic, Result};
 pub enum PreviousRelease {
     Tagged {
         tag: String,
-        targets: Vec<LockedTarget>,
+        targets: Vec<ResolvedTarget>,
     },
     NotFound {
         reason: String,
@@ -70,8 +70,8 @@ pub async fn previous_release(
 }
 
 pub fn markdown_between(
-    before: &[LockedTarget],
-    after: &[LockedTarget],
+    before: &[ResolvedTarget],
+    after: &[ResolvedTarget],
     identified: &IdentifiedFiles,
     meta: &TargetMeta,
 ) -> String {

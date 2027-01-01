@@ -1,17 +1,14 @@
 use std::io::Cursor;
 
-use mcman_api::{
-    curseforge::CurseForgeClass,
-    modrinth::{ModrinthProjectId, ModrinthProjectType},
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    location::Location,
+    relative_path::RelativePath,
 };
-use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, download::DownloadAddon, AddonMeta, AddonSource},
-    manifest::{EntryNodeKind, Include, IncludedFrom, IncludedPack, PackFormat},
-    package::{
-        archive::Archive, artifact::PackageArtifact, recipe::BuildRecipe, source::PinnedInput,
-        ResolvedPackage,
-    },
+    addons::{download::DownloadAddon, file::FileAddon, AddonMeta, AddonSource},
+    lockfile::{Entry, File},
+    manifest::{Include, IncludedFrom, PackFormat},
 };
 use mcman_modpack::{
     curseforge::CurseForgeReader,
@@ -23,36 +20,106 @@ use mcman_store::ObjectKey;
 use mcman_types::Side;
 
 use crate::{
-    addon::{curseforge::find_project, ResolveAddon, ResolveContext},
-    context::AppContext,
-    error::ProviderError,
-    include::details::PackDetails,
-    Resolved,
+    addon::ResolveContext, context::AppContext, error::ProviderError,
+    include::details::PackDetails, locking::LockKey,
 };
 use mcman_modpack::kind::ModpackKind;
 
 mod curseforge;
 pub mod curseforge_zip;
 pub mod details;
-mod exclude;
+pub(crate) mod exclude;
 pub mod mrpack;
 pub mod packweave;
 pub mod packwiz;
+mod used;
 
+/// The whole pack, both sides and everything excluded still in it, with what each exclude
+/// names looked up beside the pack file.
 pub async fn resolve_include(
     context: &ResolveContext<'_>,
     include: &Include,
-) -> Result<Resolved<Include>, ProviderError> {
-    let ctx = context.app;
+    held: Option<&Entry>,
+) -> Result<Entry, ProviderError> {
+    let unchanged = match held {
+        Some(held) => !has_changed(context, include, held).await?,
+        None => false,
+    };
+    let mut entry = match held.filter(|_| unchanged) {
+        Some(held) => {
+            let mut held = held.clone();
+            held.input.retain(|_, input| !input.output.is_empty());
+            held
+        }
+        None => read_include(context, include).await?,
+    };
+
+    for exclude in &include.pack().excludes {
+        if !exclude.needs_lookup() {
+            continue;
+        }
+        let key = exclude.lock_key(&[]);
+        let found = match held.and_then(|held| held.input.get(&key)) {
+            Some(found) => found.clone(),
+            None => exclude::look_up(context.app, exclude, &entry.output).await?,
+        };
+        entry.input.insert(key, found);
+    }
+
+    Ok(entry)
+}
+
+struct ReadPack {
+    pack: Vec<File>,
+    files: Vec<File>,
+}
+
+struct NamedPack {
+    location: Location,
+    checksums: Option<Checksums>,
+    key: String,
+    addon: Option<AddonSource>,
+}
+
+impl NamedPack {
+    fn at(location: Location, checksums: Option<Checksums>) -> Result<Self, ProviderError> {
+        let path = pack_file_name(&location)?;
+        let written = match &location {
+            Location::Url(url) => AddonSource::Download(DownloadAddon {
+                url: url.to_string(),
+                path,
+                checksums: None,
+                size: None,
+            }),
+            Location::Path(from) => AddonSource::File(FileAddon {
+                from: from.clone(),
+                path,
+                url: None,
+            }),
+        };
+
+        Ok(Self {
+            location,
+            checksums,
+            key: written.line(),
+            addon: None,
+        })
+    }
+}
+
+async fn read_include(
+    context: &ResolveContext<'_>,
+    include: &Include,
+) -> Result<Entry, ProviderError> {
     let pack = include.pack();
     let kind = include.kind();
     let named = match &pack.from {
-        IncludedFrom::Location(location) => NamedPack {
-            location: location.clone(),
-            checksums: pack.checksums.clone(),
-            from: pack.from.clone(),
-        },
-        IncludedFrom::Use(source) => used_pack(context, source, pack.checksums.clone()).await?,
+        IncludedFrom::Location(location) => {
+            NamedPack::at(location.clone(), pack.checksums.clone())?
+        }
+        IncludedFrom::Use(source) => {
+            NamedPack::used(context, source, pack.checksums.clone()).await?
+        }
     };
     let read = match kind {
         PackFormat::Mrpack => mrpack::read(context, &named).await,
@@ -60,123 +127,57 @@ pub async fn resolve_include(
         PackFormat::Packwiz => packwiz::read(context, &named).await,
         PackFormat::Packweave => packweave::read(context, &named).await,
     };
-    let mut read = match read {
+    let read = match read {
         Ok(read) => read,
         Err(error) => {
             let other = another_format(context, &named.location, kind).await;
             return Err(other.unwrap_or(error));
         }
     };
+    let pack_input = Entry {
+        addon: named.addon,
+        output: read.pack,
+        ..Entry::default()
+    };
 
-    if !pack.excludes.is_empty() {
-        read.packages = exclude::leave_out(ctx, kind, read.packages, &pack.excludes).await?;
-    }
-    let resolved = kind.holding(IncludedPack {
-        from: named.from,
-        checksums: read.checksums,
-        excludes: pack.excludes.clone(),
-    });
-
-    Ok(Resolved {
-        resolved,
-        packages: read.packages,
-        version_number: None,
+    Ok(Entry {
+        input: [(named.key, pack_input)].into(),
+        output: read.files,
+        ..Entry::default()
     })
 }
 
-struct ReadPack {
-    checksums: Option<Checksums>,
-    packages: Vec<ResolvedPackage>,
-}
-
-struct NamedPack {
-    location: Location,
-    checksums: Option<Checksums>,
-    from: IncludedFrom,
-}
-
-async fn used_pack(
+/// A pack given as a local path is read again once the file differs from what was locked.
+async fn has_changed(
     context: &ResolveContext<'_>,
-    source: &AddonSource,
-    written: Option<Checksums>,
-) -> Result<NamedPack, ProviderError> {
-    if let AddonSource::File(file) = source {
-        return Ok(NamedPack {
-            location: Location::Path(file.from.clone()),
-            checksums: written,
-            from: IncludedFrom::Use(Box::new(source.clone())),
-        });
-    }
-    let wanted = modpack_of(context.app, source).await?;
-
-    let mut resolved = wanted.resolve(context).await?;
-    if let AddonSource::CurseForge(addon) = &mut resolved.resolved {
-        addon.project = source.name();
-    }
-    let used = EntryNodeKind::Use.label(source);
-    let downloads: Vec<&DownloadAddon> = resolved
-        .packages
-        .iter()
-        .flat_map(ResolvedPackage::downloads)
-        .collect();
-    let download = match downloads.as_slice() {
-        [download] => *download,
-        [] => return Err(ProviderError::NoPackFile { used }),
-        _ => return Err(ProviderError::SeveralPackFiles { used }),
+    include: &Include,
+    held: &Entry,
+) -> Result<bool, ProviderError> {
+    let Some(location @ Location::Path(_)) = include.pack().location() else {
+        return Ok(false);
     };
+    let pack = held.input.values().flat_map(|input| &input.output);
 
-    Ok(NamedPack {
-        location: Location::from(download.url.clone()),
-        checksums: written.or_else(|| download.checksums.clone()),
-        from: IncludedFrom::Use(Box::new(resolved.resolved)),
-    })
-}
+    for (index, file) in pack.enumerate() {
+        let written = location.to_string();
+        let named = match index {
+            0 => written,
+            _ => beside_pack(&written, file.source()),
+        };
+        let found = context.manifest.join(&named)?;
+        let (checksums, _) = context
+            .this_run
+            .copy_into_store(context.app, &found, None)
+            .await?;
+        let locked = file.checksums.as_ref();
+        let algorithm = ChecksumAlgorithm::Sha512;
 
-async fn modpack_of(ctx: &AppContext, source: &AddonSource) -> Result<AddonSource, ProviderError> {
-    let (name, is_a_modpack, found) = match source {
-        AddonSource::Modrinth(addon) => {
-            let project = ctx
-                .modrinth_projects
-                .project(&ctx.modrinth(), &ModrinthProjectId(addon.id.clone()))
-                .await?
-                .ok_or_else(|| ProviderError::NotFound {
-                    kind: "Modrinth project",
-                    name: addon.id.clone(),
-                })?;
-
-            (
-                &addon.id,
-                project.project_type == Some(ModrinthProjectType::Modpack),
-                source.clone(),
-            )
+        if locked.and_then(|locked| locked.get(algorithm)) != checksums.get(algorithm) {
+            return Ok(true);
         }
-        AddonSource::CurseForge(addon) => {
-            let client = ctx
-                .curseforge()
-                .ok_or_else(|| ProviderError::NoCurseForgeKey {
-                    name: addon.project.clone(),
-                })?;
-            let section = CurseForgeClass::Modpacks;
-            let project = find_project(&client, &addon.project, section).await?;
-            let numbered = CurseForgeAddon {
-                project: project.id.to_string(),
-                ..addon.clone()
-            };
-
-            (
-                &addon.project,
-                project.class_id == Some(section),
-                AddonSource::CurseForge(numbered),
-            )
-        }
-        _ => return Ok(source.clone()),
-    };
-
-    if is_a_modpack {
-        Ok(found)
-    } else {
-        Err(ProviderError::NotAModpack { name: name.clone() })
     }
+
+    Ok(false)
 }
 
 async fn another_format(
@@ -203,10 +204,37 @@ async fn another_format(
     })
 }
 
+fn pack_file_name(location: &Location) -> Result<RelativePath, ProviderError> {
+    let name = match location {
+        Location::Url(url) => DownloadAddon::file_name_of(url.as_str()),
+        Location::Path(path) => path
+            .file_name()
+            .and_then(|name| RelativePath::parse(&name.to_string_lossy()).ok()),
+    };
+
+    Ok(match name {
+        Some(name) => name,
+        None => RelativePath::parse("pack")?,
+    })
+}
+
+fn pack_file(location: &Location, checksums: Checksums) -> Result<File, ProviderError> {
+    let url = match location {
+        Location::Url(url) => Some(url.to_string()),
+        Location::Path(_) => None,
+    };
+
+    Ok(File {
+        url,
+        checksums: Some(checksums),
+        ..File::at(pack_file_name(location)?)
+    })
+}
+
 async fn store_pack(
     context: &ResolveContext<'_>,
     pack: &NamedPack,
-) -> Result<(ObjectKey, Archive), ProviderError> {
+) -> Result<(ObjectKey, File), ProviderError> {
     let location = context.manifest.join(&pack.location.to_string())?;
     let expected = pack.checksums.as_ref();
     let (sha512, stored) = context
@@ -217,54 +245,26 @@ async fn store_pack(
         Some(requested) => requested.merge(sha512),
         None => sha512,
     };
-    let archive = Archive {
-        location: pack.location.clone(),
-        checksums,
-    };
 
-    Ok((stored.key, archive))
+    Ok((stored.key, pack_file(&pack.location, checksums)?))
 }
 
-fn extracted(
-    archive: &Archive,
+fn from_pack(
     side: Side,
-    files: impl Iterator<Item = (RelativePath, RelativePath)>,
-) -> Option<ResolvedPackage> {
-    let artifacts: Vec<PackageArtifact> = files
-        .map(|(from, to)| PackageArtifact { from, to: Some(to) })
-        .collect();
-
-    (!artifacts.is_empty()).then(|| ResolvedPackage {
-        inputs: vec![PinnedInput::Archive(archive.clone())],
-        recipe: BuildRecipe {
-            build: None,
-            artifacts,
-        },
-        meta: AddonMeta {
-            side: side.narrowed(),
-            ..AddonMeta::default()
-        },
-        source: None,
+    entries: impl Iterator<Item = (RelativePath, RelativePath)>,
+) -> impl Iterator<Item = File> {
+    entries.map(move |(from, path)| File {
+        meta: on_side(side),
+        ..File::copied(from, path)
     })
 }
 
-struct IncludedDownload {
-    download: DownloadAddon,
-    side: Side,
-    source: Option<AddonSource>,
-}
-
-impl From<IncludedDownload> for ResolvedPackage {
-    fn from(included: IncludedDownload) -> Self {
-        Self {
-            meta: AddonMeta {
-                side: included.side.narrowed(),
-                ..AddonMeta::default()
-            },
-            source: included.source,
-            ..Self::from(included.download)
-        }
+fn on_side(side: Side) -> Option<AddonMeta> {
+    AddonMeta {
+        side: side.narrowed(),
+        ..AddonMeta::default()
     }
+    .unless_default()
 }
 
 pub async fn read_pack_details(
@@ -289,10 +289,13 @@ pub async fn read_pack_details(
     })
 }
 
-fn folder_of(pack: &str) -> String {
+/// Where `file` is for the pack file at `pack`.
+pub(crate) fn beside_pack(pack: &str, file: &RelativePath) -> String {
     match pack.rsplit_once('/') {
-        Some((folder, _)) => folder.to_owned(),
-        None => String::new(),
+        Some((folder, _)) if !folder.is_empty() => {
+            format!("{}/{file}", folder.trim_end_matches('/'))
+        }
+        _ => file.to_string(),
     }
 }
 

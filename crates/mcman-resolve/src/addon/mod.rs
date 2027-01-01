@@ -1,18 +1,16 @@
 use async_trait::async_trait;
-use mcman_io::location::Location;
+use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::{download::DownloadAddon, AddonSource},
     lockfile::{Entry, File},
     match_addon_source,
-    package::{source::PinnedInput, ResolvedPackage},
+    package::build::PackageBuild,
     platform::{Platform, PlatformKind},
     version::exact_version,
 };
 use mcman_output::TaskHandle;
 
-use crate::{
-    context::AppContext, error::ProviderError, fetched_this_run::FetchedThisRun, Resolved,
-};
+use crate::{context::AppContext, error::ProviderError, fetched_this_run::FetchedThisRun};
 
 pub mod buildtools;
 pub mod curseforge;
@@ -31,7 +29,15 @@ pub mod papermc;
 mod select;
 pub mod spigot;
 
-pub type ResolvedAddon = Resolved<AddonSource>;
+pub struct ResolvedAddon {
+    pub entry: Entry,
+    pub version_number: Option<String>,
+}
+
+pub struct AddonBuild {
+    pub steps: PackageBuild,
+    pub launcher_profile: Option<RelativePath>,
+}
 
 pub struct ResolveContext<'a> {
     pub app: &'a AppContext,
@@ -39,6 +45,23 @@ pub struct ResolveContext<'a> {
     pub platforms: &'a [Platform],
     pub this_run: &'a FetchedThisRun,
     pub parent: &'a TaskHandle,
+}
+
+impl ResolvedAddon {
+    pub fn new(addon: AddonSource, output: Vec<File>) -> Self {
+        Self {
+            entry: Entry {
+                addon: Some(addon),
+                output,
+                ..Entry::default()
+            },
+            version_number: None,
+        }
+    }
+
+    pub fn downloading(addon: AddonSource, download: &DownloadAddon) -> Self {
+        Self::new(addon, vec![File::from(download)])
+    }
 }
 
 impl ResolveContext<'_> {
@@ -68,16 +91,9 @@ pub trait ResolveAddon: Send + Sync {
         Vec::new()
     }
 
-    fn packages_from_lock(
-        &self,
-        entry: &Entry,
-        _platforms: &[Platform],
-    ) -> Option<Vec<ResolvedPackage>> {
-        let downloads = entry.output.iter().map(File::download);
-        let downloads: Option<Vec<DownloadAddon>> = downloads.collect();
-        let inputs = downloads?.into_iter().map(PinnedInput::Download);
-
-        Some(vec![ResolvedPackage::of_inputs(inputs.collect())])
+    /// What has to run before the output of `entry` exists.
+    fn build(&self, _entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
+        Ok(None)
     }
 }
 
@@ -91,12 +107,8 @@ impl ResolveAddon for AddonSource {
         match_addon_source!(self, addon => addon.platforms_asked_about(platforms))
     }
 
-    fn packages_from_lock(
-        &self,
-        entry: &Entry,
-        platforms: &[Platform],
-    ) -> Option<Vec<ResolvedPackage>> {
-        match_addon_source!(self, addon => addon.packages_from_lock(entry, platforms))
+    fn build(&self, entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
+        match_addon_source!(self, addon => addon.build(entry))
     }
 }
 

@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use mcman_io::fs::{read_text, FsError};
-use mcman_model::lockfile::{lockfile_path, LockedTarget, Lockfile, LockfileError};
+use mcman_model::{
+    lockfile::{lockfile_path, Lockfile, LockfileError},
+    target::ResolvedTarget,
+};
 use miette::{Diagnostic, Report};
 use thiserror::Error;
 
@@ -32,7 +35,7 @@ pub enum LockfileVersion {
 }
 
 impl LockfileVersion {
-    pub async fn read(&self) -> Result<Vec<LockedTarget>, LockfileVersionError> {
+    pub async fn read(&self) -> Result<Vec<ResolvedTarget>, LockfileVersionError> {
         match self {
             Self::File(manifest) => read_from_disk(manifest).await,
             Self::Revision { name, manifest } => read_from_git(name, manifest).await,
@@ -40,7 +43,7 @@ impl LockfileVersion {
     }
 }
 
-async fn read_from_disk(manifest: &Path) -> Result<Vec<LockedTarget>, LockfileVersionError> {
+async fn read_from_disk(manifest: &Path) -> Result<Vec<ResolvedTarget>, LockfileVersionError> {
     let text = read_text(manifest).await?;
     let lockfile = load_lockfile(manifest).await.map_err(unreadable)?;
     let lockfile = lockfile.ok_or_else(|| unreadable(Report::msg("there is no lockfile")))?;
@@ -51,7 +54,7 @@ async fn read_from_disk(manifest: &Path) -> Result<Vec<LockedTarget>, LockfileVe
 async fn read_from_git(
     revision: &str,
     manifest: &Path,
-) -> Result<Vec<LockedTarget>, LockfileVersionError> {
+) -> Result<Vec<ResolvedTarget>, LockfileVersionError> {
     let folder = manifest
         .parent()
         .filter(|folder| !folder.as_os_str().is_empty())
@@ -96,7 +99,7 @@ fn locked_targets(
     manifest: &Path,
     text: String,
     lockfile: &Lockfile,
-) -> Result<Vec<LockedTarget>, LockfileVersionError> {
+) -> Result<Vec<ResolvedTarget>, LockfileVersionError> {
     let project = Project::from_text(manifest.to_owned(), text).map_err(unreadable)?;
     let locked = LockedLines::of(lockfile);
     let targets = project.flat.targets.iter();

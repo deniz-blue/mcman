@@ -4,23 +4,26 @@ use mcman_io::{
     fs::{read_text_if_exists, write_atomically},
     location::Location,
 };
-use mcman_model::lockfile::{lockfile_path, LockedTarget, Lockfile};
+use mcman_model::{
+    lockfile::{lockfile_path, Lockfile},
+    target::ResolvedTarget,
+};
 use mcman_output::{TaskHandle, TaskReporter};
 use miette::{miette, Result};
 
 use crate::{
-    broken::BrokenEntries, context::AppContext, locking::LockfileWriter, project::Project,
-    resolve_all, reuse::LockfileReuse, targets::resolve_targets,
+    broken::BrokenEntries, context::AppContext, project::Project, resolve_all,
+    reuse::LockfileReuse, targets::resolve_targets,
 };
 
 pub struct LockUpdate {
-    pub targets: Vec<LockedTarget>,
+    pub targets: Vec<ResolvedTarget>,
     pub lockfile: Lockfile,
     pub broken: BrokenEntries,
 }
 
 impl LockUpdate {
-    pub fn targets_unless_broken(self, target: &str) -> Result<Vec<LockedTarget>> {
+    pub fn targets_unless_broken(self, target: &str) -> Result<Vec<ResolvedTarget>> {
         if self.broken.includes_target(target) {
             self.broken.into_all_errors()?;
         }
@@ -29,7 +32,7 @@ impl LockUpdate {
     }
 }
 
-pub fn locked_target<'t>(targets: &'t [LockedTarget], name: &str) -> Result<&'t LockedTarget> {
+pub fn locked_target<'t>(targets: &'t [ResolvedTarget], name: &str) -> Result<&'t ResolvedTarget> {
     targets
         .iter()
         .find(|target| target.name == name)
@@ -52,7 +55,8 @@ pub async fn update_lockfile(
     reporter: &TaskReporter,
 ) -> Result<LockUpdate> {
     let held = load_lockfile(&project.manifest_path).await?;
-    let on = held.clone().unwrap_or_default();
+    let empty = Lockfile::default();
+    let on = held.as_ref().unwrap_or(&empty);
     let update = resolve_on(ctx, project, on, reuse, reporter).await?;
 
     if reuse.resolves() && held.as_ref() != Some(&update.lockfile) {
@@ -71,13 +75,13 @@ pub async fn resolve_lockfile(
     let held = load_lockfile(&project.manifest_path).await?;
     let held = held.unwrap_or_default();
 
-    resolve_on(ctx, project, held, &LockfileReuse::Prefer, reporter).await
+    resolve_on(ctx, project, &held, &LockfileReuse::Prefer, reporter).await
 }
 
 pub async fn locked_as_declared(
     ctx: &AppContext,
     project: &Project,
-) -> Result<Option<Vec<LockedTarget>>> {
+) -> Result<Option<Vec<ResolvedTarget>>> {
     let held = load_lockfile(&project.manifest_path).await?;
     let manifest = Location::Path(project.manifest_path.clone());
     let targets: Vec<_> = project.flat.targets.iter().collect();
@@ -100,22 +104,21 @@ pub async fn locked_as_declared(
 async fn resolve_on(
     ctx: &AppContext,
     project: &Project,
-    held: Lockfile,
+    held: &Lockfile,
     reuse: &LockfileReuse,
     reporter: &TaskReporter,
 ) -> Result<LockUpdate> {
     let resolution = {
         let task = reporter.task("Resolving");
-        resolve_all(ctx, project, &held, reuse, &task)
+        resolve_all(ctx, project, held, reuse, &task)
             .await
             .map_err(|report| report.with_source_code(project.source.clone()))?
     };
     let broken = resolution.broken.with_source_code(&project.source);
-    let lockfile = LockfileWriter::written(project, &resolution.targets, &broken, held);
 
     Ok(LockUpdate {
         targets: resolution.targets,
-        lockfile,
+        lockfile: resolution.lockfile,
         broken,
     })
 }

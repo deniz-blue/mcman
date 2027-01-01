@@ -3,18 +3,17 @@ use mcman_api::neoforge::NeoForgeClient;
 use mcman_model::{
     addons::{neoforge::NeoForgeAddon, AddonSource},
     lockfile::Entry,
-    package::ResolvedPackage,
     platform::{Platform, PlatformKind},
 };
 
 use crate::{
     addon::{
-        exact, installer::package_from_installer, written_platform, ResolveAddon, ResolveContext,
-        ResolvedAddon,
+        exact,
+        installer::{installed_by, installer_build},
+        written_platform, AddonBuild, ResolveAddon, ResolveContext, ResolvedAddon,
     },
     error::ProviderError,
     platform::latest::latest_neoforge,
-    Resolved,
 };
 
 #[async_trait]
@@ -35,13 +34,12 @@ impl ResolveAddon for NeoForgeAddon {
             loader: format!("NeoForge {version} for Minecraft {minecraft}"),
         })?;
         let (installer, _) = context.pin_installer(installer).await?;
-        let package = package_from_installer(installer, self.install)?;
         let resolved = AddonSource::NeoForge(Self {
             install: self.install,
             version: Some(version),
         });
 
-        Ok(Resolved::new(resolved, package))
+        installed_by(resolved, &installer, self.install)
     }
 
     fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
@@ -55,13 +53,7 @@ impl ResolveAddon for NeoForgeAddon {
         asked_about
     }
 
-    fn packages_from_lock(
-        &self,
-        entry: &Entry,
-        _platforms: &[Platform],
-    ) -> Option<Vec<ResolvedPackage>> {
-        let package = package_from_installer(entry.input_download()?, self.install).ok()?;
-
-        Some(vec![package])
+    fn build(&self, entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
+        installer_build(entry, self.install)
     }
 }

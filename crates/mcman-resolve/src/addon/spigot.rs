@@ -4,13 +4,10 @@ use async_trait::async_trait;
 use mcman_api::spiget::{SpigetClient, SpigetResource, SpigetVersion};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::github::RepositoryName;
-use mcman_model::{
-    addons::{
-        download::DownloadAddon,
-        spigot::{resource_id, SpigotAddon},
-        AddonSource,
-    },
-    package::ResolvedPackage,
+use mcman_model::addons::{
+    download::DownloadAddon,
+    spigot::{resource_id, SpigotAddon},
+    AddonSource,
 };
 use miette::Report;
 use url::Url;
@@ -20,7 +17,6 @@ use crate::{
     context::AppContext,
     error::ProviderError,
     package_cache::download::{find_stored_object, is_a_zip, StoreDownloadError},
-    Resolved,
 };
 
 #[async_trait]
@@ -35,9 +31,9 @@ impl ResolveAddon for SpigotAddon {
             version: Some(version.id.to_string()),
         });
 
-        Ok(Resolved {
+        Ok(ResolvedAddon {
             version_number: Some(version.name),
-            ..Resolved::new(resolved, ResolvedPackage::from(download))
+            ..ResolvedAddon::downloading(resolved, &download)
         })
     }
 }

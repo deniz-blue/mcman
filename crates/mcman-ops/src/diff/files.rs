@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
-use mcman_io::relative_path::RelativePath;
+use mcman_io::{checksum::Checksums, relative_path::RelativePath};
 use mcman_model::{
-    lockfile::LockedTarget,
-    package::{folder::PinnedFile, source::PinnedInput, ResolvedPackage},
+    manifest::PackFormat,
+    target::{DeclaredAs, ResolvedTarget, TargetEntry},
 };
 use mcman_resolve::identified::IdentifiedFiles;
 
@@ -27,31 +27,31 @@ impl FileChange {
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct OwnFile {
     path: RelativePath,
-    locked: PinnedFile,
+    checksums: Option<Checksums>,
 }
 
 impl Compared for OwnFile {
     type Change = FileChange;
 
-    fn all_in(target: &LockedTarget, _: &IdentifiedFiles) -> Vec<Self> {
-        let added_by_hand = target
-            .addons
+    fn all_in(target: &ResolvedTarget, _: &IdentifiedFiles) -> Vec<Self> {
+        target
+            .entries
             .iter()
-            .filter(|addon| !addon.resolved.is_pinned_by_lockfile())
-            .flat_map(|addon| files_of(&addon.directory, &addon.packages));
-        let included = target
-            .includes
-            .iter()
-            .flat_map(|include| files_of(&include.directory, &include.packages));
-
-        added_by_hand.chain(included).collect()
+            .filter(|entry| is_of_own_files(entry))
+            .flat_map(|entry| {
+                entry.contents.output.iter().map(|file| OwnFile {
+                    path: entry.directory.join(&file.path),
+                    checksums: file.checksums.clone(),
+                })
+            })
+            .collect()
     }
 
     fn changes(before: Vec<Self>, after: Vec<Self>) -> Vec<FileChange> {
-        let by_path = |files: Vec<OwnFile>| -> BTreeMap<RelativePath, PinnedFile> {
+        let by_path = |files: Vec<OwnFile>| -> BTreeMap<RelativePath, Option<Checksums>> {
             files
                 .into_iter()
-                .map(|file| (file.path, file.locked))
+                .map(|file| (file.path, file.checksums))
                 .collect()
         };
         let mut removed = by_path(before);
@@ -60,9 +60,7 @@ impl Compared for OwnFile {
         for (path, new) in by_path(after) {
             match removed.remove(&path) {
                 None => changes.push(FileChange::Added(path)),
-                Some(old) if old.checksums != new.checksums || old.executable != new.executable => {
-                    changes.push(FileChange::Changed(path));
-                }
+                Some(old) if old != new => changes.push(FileChange::Changed(path)),
                 Some(_) => {}
             }
         }
@@ -77,24 +75,18 @@ impl Compared for OwnFile {
     }
 }
 
-fn files_of<'a>(
-    directory: &'a RelativePath,
-    packages: &'a [ResolvedPackage],
-) -> impl Iterator<Item = OwnFile> + 'a {
-    packages
-        .iter()
-        .flat_map(|package| &package.inputs)
-        .filter_map(|input| match input {
-            PinnedInput::Folder(folder) => Some(&folder.files),
-            PinnedInput::Download(_)
-            | PinnedInput::Git(_)
-            | PinnedInput::Archive(_)
-            | PinnedInput::Text(_)
-            | PinnedInput::Profile(_) => None,
-        })
-        .flatten()
-        .map(|file| OwnFile {
-            path: directory.join(&file.destination),
-            locked: file.clone(),
-        })
+/// Local addons, and what a pack brings along as loose files outside a zip.
+fn is_of_own_files(entry: &TargetEntry) -> bool {
+    match &entry.declared_as {
+        DeclaredAs::Use => entry
+            .contents
+            .addon
+            .as_ref()
+            .is_some_and(|addon| !addon.is_pinned_by_lockfile()),
+        DeclaredAs::Include(include) => {
+            !matches!(include.kind(), PackFormat::Mrpack | PackFormat::CurseForge)
+                && entry.contents.downloads().next().is_none()
+        }
+        DeclaredAs::Package(_) => false,
+    }
 }

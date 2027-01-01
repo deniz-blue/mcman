@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use mcman_model::package::{build::steps::execute::ExecuteStep, source::git::Git};
+use mcman_io::relative_path::RelativePath;
+use mcman_model::package::build::steps::execute::ExecuteStep;
 use mcman_output::TaskHandle;
 
 use crate::package_cache::build::{
@@ -8,15 +9,21 @@ use crate::package_cache::build::{
     log::BuildLog,
 };
 
+pub struct Checkout<'a> {
+    pub url: &'a str,
+    pub commit: &'a str,
+    pub folder: &'a RelativePath,
+}
+
 pub async fn fetch_git(
-    git: &Git,
+    checkout: Checkout<'_>,
     workspace: &Path,
     log: &mut BuildLog,
     parent: &TaskHandle,
 ) -> Result<(), ExecuteError> {
-    let checkout = workspace.join(&git.path);
+    let into = workspace.join(checkout.folder);
 
-    for (label, step) in fetch_steps(git, &checkout) {
+    for (label, step) in fetch_steps(&checkout, &into) {
         run_execute(&step, label, workspace, log, parent).await?;
     }
 
@@ -25,10 +32,9 @@ pub async fn fetch_git(
 
 // Fetching a bare commit sha needs uploadpack.allowReachableSHA1InWant on the server;
 // github and gitlab both have it on, but a self-hosted remote may not.
-fn fetch_steps(git: &Git, checkout: &Path) -> Vec<(String, ExecuteStep)> {
-    let at = checkout.display().to_string();
-    let url = git.url.as_str();
-    let commit = git.commit.as_str();
+fn fetch_steps(checkout: &Checkout<'_>, into: &Path) -> Vec<(String, ExecuteStep)> {
+    let at = into.display().to_string();
+    let Checkout { url, commit, .. } = *checkout;
 
     vec![
         git_step(&["init", "--quiet", &at], format!("init {url}")),

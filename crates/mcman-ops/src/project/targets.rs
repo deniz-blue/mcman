@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
-    flat::FlatTarget, lockfile::LockedTarget, manifest::TargetMeta, platform::Platform,
+    flat::FlatTarget, manifest::TargetMeta, platform::Platform, target::ResolvedTarget,
 };
 use mcman_output::TaskReporter;
 use miette::Result;
@@ -25,7 +25,7 @@ use mcman_resolve::{
 #[derive(Clone, Copy)]
 pub struct SelectedTarget<'f, 'l> {
     pub declared: &'f FlatTarget,
-    pub locked: &'l LockedTarget,
+    pub locked: &'l ResolvedTarget,
 }
 
 pub struct BuiltTarget {
@@ -153,7 +153,7 @@ async fn cache_needed(
 }
 
 fn locked_targets<'f, 'l>(
-    targets: &'l [LockedTarget],
+    targets: &'l [ResolvedTarget],
     selected: Vec<&'f FlatTarget>,
 ) -> Result<Vec<SelectedTarget<'f, 'l>>> {
     selected

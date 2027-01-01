@@ -1,13 +1,12 @@
 use std::collections::BTreeMap;
 
 use mcman_io::{checksum::Checksums, relative_path::RelativePath};
-use mcman_kdl::{KdlNamedNode, KdlWrite};
+use mcman_kdl::KdlNamedNode;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    addons::{download::DownloadAddon, AddonSource},
+    addons::{download::DownloadAddon, AddonMeta, AddonSource},
     lockfile::line_of,
-    package::{artifact::PackageArtifact, source::PinnedInput, ResolvedPackage},
     platform::Platform,
 };
 
@@ -21,7 +20,6 @@ pub struct Entry {
     pub input: BTreeMap<String, Entry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub output: Vec<File>,
-    pub kdl: Option<String>,
 }
 
 #[serde_with::skip_serializing_none]
@@ -33,6 +31,8 @@ pub struct File {
     pub checksums: Option<Checksums>,
     pub size: Option<u64>,
     pub from: Option<RelativePath>,
+    pub addon: Option<AddonSource>,
+    pub meta: Option<AddonMeta>,
 }
 
 impl Entry {
@@ -52,74 +52,68 @@ impl Entry {
         }
     }
 
-    pub fn of_packages(addon: Option<AddonSource>, packages: &[ResolvedPackage]) -> Self {
-        let mut entry = Self {
-            addon,
+    pub fn with_input_download(mut self, download: &DownloadAddon) -> Self {
+        let written = AddonSource::Download(DownloadAddon {
+            checksums: None,
+            size: None,
+            ..download.clone()
+        });
+        let needed = Self {
+            output: vec![File::from(download)],
             ..Self::default()
         };
+        self.input.insert(line_of(&written.to_named_kdl()), needed);
 
-        for package in packages {
-            let is_built = package.recipe.build.is_some();
-            for input in &package.inputs {
-                match input {
-                    PinnedInput::Download(download) if is_built => {
-                        let needed = Self {
-                            output: vec![File::from(download)],
-                            ..Self::default()
-                        };
-                        entry.input.insert(input_key(download), needed);
-                    }
-                    PinnedInput::Download(download) => entry.output.push(File::from(download)),
-                    PinnedInput::Profile(profile) => {
-                        entry.output.push(File::made_at(profile.path.clone()));
-                    }
-                    PinnedInput::Git(_)
-                    | PinnedInput::Folder(_)
-                    | PinnedInput::Archive(_)
-                    | PinnedInput::Text(_) => {}
-                }
-            }
-            let artifacts = package.recipe.artifacts.iter();
-            entry.output.extend(artifacts.map(File::from));
-        }
-
-        entry
+        self
     }
 
     pub fn downloads(&self) -> impl Iterator<Item = DownloadAddon> + '_ {
         self.output.iter().filter_map(File::download)
     }
 
-    pub fn input_download(&self) -> Option<DownloadAddon> {
-        self.input.values().flat_map(Self::downloads).next()
+    pub fn input_downloads(&self) -> impl Iterator<Item = DownloadAddon> + '_ {
+        self.input.values().flat_map(Self::downloads)
+    }
+
+    pub fn download_size(&self) -> u64 {
+        let inputs = self.input.values().map(Self::download_size);
+        let output = self.downloads().filter_map(|download| download.size);
+
+        output.sum::<u64>() + inputs.sum::<u64>()
     }
 }
 
 impl File {
-    fn made_at(path: RelativePath) -> Self {
+    pub fn at(path: RelativePath) -> Self {
         Self {
             path,
             url: None,
             checksums: None,
             size: None,
             from: None,
+            addon: None,
+            meta: None,
         }
+    }
+
+    pub fn copied(from: RelativePath, path: RelativePath) -> Self {
+        Self {
+            from: (from != path).then_some(from),
+            ..Self::at(path)
+        }
+    }
+
+    pub fn source(&self) -> &RelativePath {
+        self.from.as_ref().unwrap_or(&self.path)
     }
 
     pub fn download(&self) -> Option<DownloadAddon> {
         Some(DownloadAddon {
             url: self.url.clone()?,
             path: self.path.clone(),
-            checksums: Some(self.checksums.clone()?),
+            checksums: self.checksums.clone(),
             size: self.size,
         })
-    }
-
-    pub fn artifact(&self) -> PackageArtifact {
-        PackageArtifact {
-            from: self.from.clone().unwrap_or_else(|| self.path.clone()),
-            to: Some(self.path.clone()),
-        }
     }
 }
 
@@ -129,28 +123,7 @@ impl From<&DownloadAddon> for File {
             url: Some(download.url.clone()),
             checksums: download.checksums.clone(),
             size: download.size,
-            ..Self::made_at(download.path.clone())
+            ..Self::at(download.path.clone())
         }
     }
-}
-
-impl From<&PackageArtifact> for File {
-    fn from(artifact: &PackageArtifact) -> Self {
-        let path = artifact.destination();
-
-        Self {
-            from: (artifact.from != path).then(|| artifact.from.clone()),
-            ..Self::made_at(path)
-        }
-    }
-}
-
-fn input_key(download: &DownloadAddon) -> String {
-    let written = DownloadAddon {
-        checksums: None,
-        size: None,
-        ..download.clone()
-    };
-
-    line_of(&AddonSource::Download(written).to_kdl(<AddonSource as KdlNamedNode>::NODE_NAME))
 }

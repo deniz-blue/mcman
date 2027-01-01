@@ -2,8 +2,8 @@ use std::{collections::HashSet, path::Path};
 
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    lockfile::{LockedTarget, PackageEntry},
     manifest::{PackFormat, TargetType},
+    target::{ResolvedTarget, TargetEntry},
 };
 use mcman_output::TaskHandle;
 use miette::Result;
@@ -20,8 +20,8 @@ use crate::{
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
-pub fn needed_packages(kind: TargetType, target: &LockedTarget) -> Vec<PackageEntry<'_>> {
-    let needs_files: fn(&PackageEntry<'_>) -> bool = match kind {
+pub fn needed_packages(kind: TargetType, target: &ResolvedTarget) -> Vec<&TargetEntry> {
+    let needs_files: fn(&TargetEntry) -> bool = match kind {
         TargetType::Files | TargetType::Client | TargetType::Server | TargetType::Unsup => |_| true,
         TargetType::Packwiz { .. } => packwiz::needs_files,
         TargetType::Mrpack => mrpack::needs_files,
@@ -30,7 +30,7 @@ pub fn needed_packages(kind: TargetType, target: &LockedTarget) -> Vec<PackageEn
     };
 
     target
-        .package_entries(kind.side())
+        .entries_on(kind.side())
         .filter(|entry| needs_files(entry))
         .collect()
 }

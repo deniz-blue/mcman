@@ -4,12 +4,12 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{Addon, AddonKind},
     flat::FlatTarget,
-    lockfile::LockedTarget,
     manifest::EntryNodeKind,
+    target::{DeclaredAs, ResolvedTarget},
 };
 use miette::SourceSpan;
 
-use crate::{locking::LockKey, reuse::EntryName, targets::find_locked};
+use crate::{locking::LockKey, reuse::EntryName};
 
 #[derive(Clone, Debug)]
 pub struct WrittenEntry {
@@ -54,32 +54,41 @@ impl DeclaredEntry<'_> {
     }
 }
 
-pub fn declared_entries<'a>(flat: &'a FlatTarget, locked: &LockedTarget) -> Vec<DeclaredEntry<'a>> {
+pub fn declared_entries<'a>(
+    flat: &'a FlatTarget,
+    locked: &ResolvedTarget,
+) -> Vec<DeclaredEntry<'a>> {
     let scope = &flat.scope;
     let addons = scope.addons().filter_map(|(addon, directory)| {
-        let held = find_locked(&locked.addons, &addon.value.source.line(), directory)?;
+        let line = addon.value.source.line();
+        let is_locked = locked.entries.iter().any(|held| {
+            held.declared_as == DeclaredAs::Use
+                && held.directory == *directory
+                && held.label == line
+        });
 
-        Some(DeclaredEntry {
+        is_locked.then(|| DeclaredEntry {
             written: WrittenEntry {
                 name: addon.value.source.entry_name(),
                 span: addon.span,
             },
-            label: held.line.clone(),
+            label: line,
             directory: directory.clone(),
             source: DeclaredSource::Use(&addon.value),
         })
     });
-    let root = RelativePath::root();
     let includes = scope.includes.iter().filter_map(|include| {
-        let held = find_locked(&locked.includes, &include.value.line(), &root)?;
+        let is_locked = locked.entries.iter().any(
+            |held| matches!(&held.declared_as, DeclaredAs::Include(it) if *it == include.value),
+        );
 
-        Some(DeclaredEntry {
+        is_locked.then(|| DeclaredEntry {
             written: WrittenEntry {
                 name: include.value.entry_name(),
                 span: include.span,
             },
-            label: held.resolved.label(),
-            directory: root.clone(),
+            label: include.value.label(),
+            directory: RelativePath::root(),
             source: DeclaredSource::Include,
         })
     });

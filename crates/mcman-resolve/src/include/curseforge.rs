@@ -5,23 +5,23 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_model::addons::{curseforge::CurseForgeAddon, download::DownloadAddon, AddonSource};
+use mcman_model::{
+    addons::{curseforge::CurseForgeAddon, AddonSource},
+    lockfile::File,
+};
 use mcman_modpack::packwiz::PackwizCurseForgeMetafile;
 
-use crate::{
-    addon::curseforge::download_url_of, context::AppContext, error::ProviderError,
-    include::IncludedDownload,
-};
+use crate::{context::AppContext, error::ProviderError, include::on_side};
 
 pub(super) struct CurseForgeEntry {
     pub metafile_path: RelativePath,
     pub metafile: PackwizCurseForgeMetafile,
 }
 
-pub(super) async fn downloads_from_curseforge(
+pub(super) async fn files_from_curseforge(
     ctx: &AppContext,
-    entries: Vec<CurseForgeEntry>,
-) -> Result<Vec<IncludedDownload>, ProviderError> {
+    entries: &[CurseForgeEntry],
+) -> Result<Vec<File>, ProviderError> {
     let Some(first) = entries.first() else {
         return Ok(Vec::new());
     };
@@ -37,16 +37,13 @@ pub(super) async fn downloads_from_curseforge(
         .collect();
     let files = client.files_by_id(&ids).await?;
 
-    entries
-        .into_iter()
-        .map(|entry| download_of(entry, &files))
-        .collect()
+    entries.iter().map(|entry| file_of(entry, &files)).collect()
 }
 
-fn download_of(
-    entry: CurseForgeEntry,
+fn file_of(
+    entry: &CurseForgeEntry,
     files: &HashMap<u64, CurseForgeFile>,
-) -> Result<IncludedDownload, ProviderError> {
+) -> Result<File, ProviderError> {
     let CurseForgeEntry {
         metafile_path,
         metafile,
@@ -57,25 +54,22 @@ fn download_of(
             kind: "CurseForge file for",
             name: metafile.name.clone(),
         })?;
-    let url = download_url_of(file, &metafile.name)?;
     let checksums = match metafile.checksums() {
         Some(checksums) => checksums,
         None => sha1_of(file, &metafile.name)?,
     };
 
-    Ok(IncludedDownload {
-        download: DownloadAddon {
-            url,
-            path: metafile.file_path(&metafile_path),
-            checksums: Some(checksums),
-            size: Some(file.file_length),
-        },
-        side: metafile.side,
-        source: Some(AddonSource::CurseForge(CurseForgeAddon {
+    Ok(File {
+        url: file.download_url.clone().filter(|url| !url.is_empty()),
+        checksums: Some(checksums),
+        size: Some(file.file_length),
+        addon: Some(AddonSource::CurseForge(CurseForgeAddon {
             project: metafile.update.curseforge.project_id.to_string(),
             version: Some(metafile.update.curseforge.file_id.to_string()),
             channel: None,
         })),
+        meta: on_side(metafile.side),
+        ..File::at(metafile.file_path(metafile_path))
     })
 }
 

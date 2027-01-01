@@ -4,22 +4,14 @@ use async_trait::async_trait;
 use mcman_io::{process::noninteractive_command, relative_path::RelativePath};
 use mcman_model::{
     addons::{git::GitAddon, AddonSource},
-    lockfile::{Entry, File},
-    package::{
-        recipe::BuildRecipe,
-        source::{git::Git, PinnedInput},
-        ResolvedPackage,
-    },
-    platform::Platform,
+    lockfile::File,
 };
 use miette::Diagnostic;
 use thiserror::Error;
 
 use crate::{
     addon::{ResolveAddon, ResolveContext, ResolvedAddon},
-    artifacts::artifacts_of_selections,
     error::ProviderError,
-    Resolved,
 };
 
 #[derive(Debug, Error, Diagnostic)]
@@ -44,53 +36,16 @@ pub enum GitError {
 #[async_trait]
 impl ResolveAddon for GitAddon {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
-        let git = pin_git(self).await?;
+        let commit = commit_of(self).await?;
+        let scratch_repository = context.app.store.tmp()?;
+        let files = files_in_commit(self, &commit, scratch_repository.path()).await?;
         let resolved = AddonSource::Git(GitAddon {
-            rev: Some(git.commit.clone()),
+            rev: Some(commit),
             ..self.clone()
         });
-        let inputs = vec![PinnedInput::Git(git)];
-        let artifacts = artifacts_of_selections(context.app, &inputs, false, &[]).await?;
-        let checkout = ResolvedPackage {
-            inputs,
-            recipe: BuildRecipe {
-                build: None,
-                artifacts,
-            },
-            ..ResolvedPackage::default()
-        };
 
-        Ok(Resolved::new(resolved, checkout))
+        Ok(ResolvedAddon::new(resolved, files))
     }
-
-    fn packages_from_lock(
-        &self,
-        entry: &Entry,
-        _platforms: &[Platform],
-    ) -> Option<Vec<ResolvedPackage>> {
-        let git = Git {
-            url: self.url.clone(),
-            path: self.path.clone(),
-            commit: self.rev.clone()?,
-        };
-
-        Some(vec![ResolvedPackage {
-            inputs: vec![PinnedInput::Git(git)],
-            recipe: BuildRecipe {
-                build: None,
-                artifacts: entry.output.iter().map(File::artifact).collect(),
-            },
-            ..ResolvedPackage::default()
-        }])
-    }
-}
-
-pub async fn pin_git(request: &GitAddon) -> Result<Git, ProviderError> {
-    Ok(Git {
-        url: request.url.clone(),
-        path: request.path.clone(),
-        commit: commit_of(request).await?,
-    })
 }
 
 async fn commit_of(request: &GitAddon) -> Result<String, ProviderError> {
@@ -136,12 +91,13 @@ async fn ls_remote(url: &str, patterns: &[&str]) -> Result<String, GitError> {
     run_git("ls-remote", url, &arguments).await
 }
 
-pub async fn files_in_commit(
-    git: &Git,
+async fn files_in_commit(
+    addon: &GitAddon,
+    commit: &str,
     scratch_repository: &Path,
-) -> Result<Vec<RelativePath>, ProviderError> {
+) -> Result<Vec<File>, ProviderError> {
     let at = scratch_repository.to_string_lossy();
-    let (url, commit) = (git.url.as_str(), git.commit.as_str());
+    let url = addon.url.as_str();
 
     run_git("init", url, &["init", "--quiet", &at]).await?;
     // A server without uploadpack.allowFilter ignores --filter and sends the blobs too.
@@ -173,7 +129,7 @@ pub async fn files_in_commit(
         .split('\0')
         .filter_map(|line| line.split_once('\t'))
         .filter(|(header, _)| header.split(' ').nth(1) == Some("blob"))
-        .map(|(_, path)| Ok(git.path.join(&RelativePath::parse(path)?)))
+        .map(|(_, path)| Ok(File::at(addon.path.join(&RelativePath::parse(path)?))))
         .collect()
 }
 

@@ -9,17 +9,17 @@ use mcman_model::{
     addons::{
         curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource,
     },
-    lockfile::LockedTarget,
+    target::ResolvedTarget,
 };
 use mcman_types::Side;
 use miette::{IntoDiagnostic, Result};
 
-use crate::{context::AppContext, error::ProviderError, modrinth_versions::identify_files};
+use crate::{context::AppContext, modrinth_versions::identify_files};
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct AddonDownload<'a> {
     pub addon: &'a AddonSource,
-    pub download: &'a DownloadAddon,
+    pub download: DownloadAddon,
 }
 
 #[derive(Clone, Debug)]
@@ -29,7 +29,9 @@ pub enum IdentifiedFile {
         version: String,
     },
     CurseForge {
-        project: Box<CurseForgeMod>,
+        /// Unknown without an API key. The numbers are in the lockfile either way.
+        project: Option<Box<CurseForgeMod>>,
+        project_id: u64,
         file: u64,
     },
 }
@@ -40,11 +42,15 @@ pub struct IdentifiedFiles {
 }
 
 impl<'a> AddonDownload<'a> {
-    pub fn all_in(target: &'a LockedTarget) -> impl Iterator<Item = AddonDownload<'a>> {
-        target.package_entries(Side::Both).filter_map(|entry| {
-            Some(Self {
-                addon: entry.addon?,
-                download: entry.package.downloads().next()?,
+    pub fn all_in(target: &'a ResolvedTarget) -> impl Iterator<Item = AddonDownload<'a>> {
+        target.entries_on(Side::Both).flat_map(|entry| {
+            let outputs = entry.contents.output.iter().enumerate();
+
+            outputs.filter_map(|(index, file)| {
+                Some(Self {
+                    addon: entry.addon_of(index)?,
+                    download: file.download()?,
+                })
             })
         })
     }
@@ -67,10 +73,10 @@ impl<'a> AddonDownload<'a> {
 }
 
 impl IdentifiedFile {
-    pub fn title(&self) -> &str {
+    pub fn title(&self) -> Option<&str> {
         match self {
-            Self::Modrinth { project, .. } => &project.title,
-            Self::CurseForge { project, .. } => &project.name,
+            Self::Modrinth { project, .. } => Some(&project.title),
+            Self::CurseForge { project, .. } => project.as_ref().map(|it| it.name.as_str()),
         }
     }
 
@@ -79,8 +85,8 @@ impl IdentifiedFile {
             Self::Modrinth { project, .. } => {
                 format!("https://modrinth.com/project/{}", project.slug)
             }
-            Self::CurseForge { project, .. } => {
-                format!("https://www.curseforge.com/projects/{}", project.id)
+            Self::CurseForge { project_id, .. } => {
+                format!("https://www.curseforge.com/projects/{project_id}")
             }
         }
     }
@@ -91,8 +97,10 @@ impl IdentifiedFile {
                 project.id.to_string(),
                 Some(version.clone()),
             )),
-            Self::CurseForge { project, file } => AddonSource::CurseForge(CurseForgeAddon {
-                project: project.id.to_string(),
+            Self::CurseForge {
+                project_id, file, ..
+            } => AddonSource::CurseForge(CurseForgeAddon {
+                project: project_id.to_string(),
                 version: Some(file.to_string()),
                 channel: None,
             }),
@@ -153,43 +161,66 @@ impl IdentifiedFiles {
         ctx: &AppContext,
         files: &[AddonDownload<'_>],
     ) -> Result<()> {
-        let Some(first) = files.iter().find_map(AddonDownload::curseforge_addon) else {
+        let numbered: Vec<NumberedFile<'_>> = files.iter().filter_map(NumberedFile::of).collect();
+        if numbered.is_empty() {
             return Ok(());
-        };
-        let client = ctx
-            .curseforge()
-            .ok_or_else(|| ProviderError::NoCurseForgeKey {
-                name: first.project.clone(),
-            })?;
-        let files_by_project = files
-            .iter()
-            .filter_map(AddonDownload::curseforge_addon)
-            .map(|addon| (addon.project.clone(), addon.file_number()))
-            .collect();
-        ctx.curseforge_projects
-            .cache_projects(&client, files_by_project)
-            .await
-            .into_diagnostic()?;
-
-        for file in files {
-            let Some(addon) = file.curseforge_addon() else {
-                continue;
-            };
-            let project = ctx
-                .curseforge_projects
-                .project(&client, &addon.project)
+        }
+        let client = ctx.curseforge();
+        if let Some(client) = &client {
+            let files_by_project = numbered
+                .iter()
+                .map(|found| (found.addon.project.clone(), Some(found.file)))
+                .collect();
+            ctx.curseforge_projects
+                .cache_projects(client, files_by_project)
                 .await
                 .into_diagnostic()?;
-            if let (Some(project), Some(number)) = (project, addon.file_number()) {
-                let found = IdentifiedFile::CurseForge {
-                    project: Box::new(project),
-                    file: number,
-                };
-                self.by_url.insert(file.download.url.clone(), found);
-            }
+        }
+
+        for NumberedFile {
+            url,
+            addon,
+            project_id,
+            file,
+        } in numbered
+        {
+            let project = match &client {
+                Some(client) => ctx
+                    .curseforge_projects
+                    .project(client, &addon.project)
+                    .await
+                    .into_diagnostic()?,
+                None => None,
+            };
+            let found = IdentifiedFile::CurseForge {
+                project: project.map(Box::new),
+                project_id,
+                file,
+            };
+            self.by_url.insert(url.to_owned(), found);
         }
 
         Ok(())
+    }
+}
+
+struct NumberedFile<'a> {
+    url: &'a str,
+    addon: &'a CurseForgeAddon,
+    project_id: u64,
+    file: u64,
+}
+
+impl<'a> NumberedFile<'a> {
+    fn of(listed: &'a AddonDownload<'_>) -> Option<Self> {
+        let addon = listed.curseforge_addon()?;
+
+        Some(Self {
+            url: &listed.download.url,
+            addon,
+            project_id: addon.project_number()?,
+            file: addon.file_number()?,
+        })
     }
 }
 
@@ -200,7 +231,7 @@ struct ExactModrinthFile<'a> {
 
 async fn exact_modrinth_files<'a>(
     ctx: &AppContext,
-    files: &[AddonDownload<'a>],
+    files: &'a [AddonDownload<'_>],
 ) -> Result<Vec<ExactModrinthFile<'a>>> {
     let sha512_of = |download: &DownloadAddon| {
         let sha512 = download.checksum(ChecksumAlgorithm::Sha512);
@@ -209,8 +240,8 @@ async fn exact_modrinth_files<'a>(
     let from_url = |download: &DownloadAddon| ModrinthAddon::of_file_url(&download.url);
     let unnamed: Vec<String> = files
         .iter()
-        .filter(|file| file.modrinth_addon().is_some() && from_url(file.download).is_none())
-        .filter_map(|file| sha512_of(file.download))
+        .filter(|file| file.modrinth_addon().is_some() && from_url(&file.download).is_none())
+        .filter_map(|file| sha512_of(&file.download))
         .collect();
     let by_hash = identify_files(ctx, &unnamed).await?;
 
@@ -218,12 +249,12 @@ async fn exact_modrinth_files<'a>(
         .iter()
         .filter_map(|file| {
             let declared = file.modrinth_addon()?;
-            let addon = from_url(file.download)
-                .or_else(|| by_hash.get(&sha512_of(file.download)?).cloned())
+            let addon = from_url(&file.download)
+                .or_else(|| by_hash.get(&sha512_of(&file.download)?).cloned())
                 .unwrap_or_else(|| declared.clone());
 
             Some(ExactModrinthFile {
-                download: file.download,
+                download: &file.download,
                 addon,
             })
         })

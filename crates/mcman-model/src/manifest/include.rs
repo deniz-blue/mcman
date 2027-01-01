@@ -219,6 +219,14 @@ pub enum Exclude {
 }
 
 impl Exclude {
+    pub fn needs_lookup(&self) -> bool {
+        match self {
+            Self::Modrinth(_) => true,
+            Self::CurseForge(project) => project.parse::<u64>().is_err(),
+            Self::File(_) => false,
+        }
+    }
+
     const MODRINTH: &'static str = "modrinth";
     const CURSEFORGE: &'static str = "curseforge";
     const FILE: &'static str = "file";

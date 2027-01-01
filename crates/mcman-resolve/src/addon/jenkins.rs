@@ -3,7 +3,6 @@ use mcman_api::jenkins::{JenkinsClient, LAST_SUCCESSFUL_BUILD};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, jenkins::JenkinsAddon, AddonSource},
-    package::ResolvedPackage,
     platform::Platform,
     version::LATEST,
 };
@@ -11,7 +10,6 @@ use mcman_model::{
 use crate::{
     addon::{loader_names, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
-    Resolved,
 };
 
 #[async_trait]
@@ -20,7 +18,7 @@ impl ResolveAddon for JenkinsAddon {
         let (resolved, download) = resolve_download(context, self).await?;
         let resolved = AddonSource::Jenkins(resolved);
 
-        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+        Ok(ResolvedAddon::downloading(resolved, &download))
     }
 
     fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {

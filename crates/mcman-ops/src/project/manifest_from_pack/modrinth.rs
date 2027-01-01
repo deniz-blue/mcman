@@ -33,12 +33,12 @@ impl ModrinthFiles {
         let mut named = Vec::new();
         let mut unnamed = Vec::new();
         for listed in downloads {
-            if let Some(AddonSource::Modrinth(addon)) = &listed.package.source {
+            if let Some(AddonSource::Modrinth(addon)) = listed.entry.addon_of(0) {
                 let version = addon.version.clone().map(ModrinthVersionId);
                 let url = listed.download.url.as_str();
                 named.extend(version.map(|version| (url, version)));
             } else {
-                unnamed.push(listed.download);
+                unnamed.push(&listed.download);
             }
         }
         let mut versions_by_url = recorded_versions(&client, &named).await?;

@@ -10,7 +10,7 @@ use mcman_kdl::{
 use crate::{
     addons::{AddonMeta, AddonSource},
     manifest::EntryNodeKind,
-    package::{build::PackageBuild, kdl_hash},
+    package::build::PackageBuild,
 };
 
 const NAME: EntryDescription =
@@ -106,19 +106,6 @@ impl PackageSelection {
             Some(to) => to.clone(),
             None => self.from.without_parent(),
         }
-    }
-}
-
-impl Package {
-    pub fn content_hash(&self) -> String {
-        let content = Self {
-            meta: AddonMeta::default(),
-            ..self.clone()
-        };
-
-        kdl_hash(content.to_kdl(EntryNodeKind::Package.node_name()))
-            .to_hex()
-            .to_string()
     }
 }
 

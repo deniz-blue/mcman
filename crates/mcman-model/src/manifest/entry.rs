@@ -17,12 +17,6 @@ pub enum EntryNodeKind {
 }
 
 impl EntryNodeKind {
-    const ALL: [Self; 4] = [Self::Platform, Self::Use, Self::Include, Self::Package];
-
-    pub fn from_node_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.node_name() == name)
-    }
-
     pub const fn node_name(self) -> &'static str {
         match self {
             Self::Platform => Platform::NODE_NAME,

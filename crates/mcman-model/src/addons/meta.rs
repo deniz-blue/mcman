@@ -79,6 +79,10 @@ impl AddonMeta {
         }
     }
 
+    pub fn unless_default(self) -> Option<Self> {
+        Some(self).filter(|meta| *meta != Self::default())
+    }
+
     pub fn side(&self) -> Side {
         self.side.unwrap_or_default()
     }

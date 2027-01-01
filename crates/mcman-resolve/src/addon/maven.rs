@@ -1,15 +1,11 @@
 use async_trait::async_trait;
 use mcman_api::maven::{MavenClient, MavenCoordinate};
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{
-    addons::{download::DownloadAddon, maven::MavenAddon, AddonSource},
-    package::ResolvedPackage,
-};
+use mcman_model::addons::{download::DownloadAddon, maven::MavenAddon, AddonSource};
 
 use crate::{
     addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
-    Resolved,
 };
 
 #[async_trait]
@@ -47,7 +43,7 @@ impl ResolveAddon for MavenAddon {
             ..self.clone()
         });
 
-        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+        Ok(ResolvedAddon::downloading(resolved, &download))
     }
 }
 

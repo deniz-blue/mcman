@@ -20,7 +20,7 @@ use mcman_model::{
         version_request::VersionRequest,
         AddonSource,
     },
-    package::{source::PinnedInput, ResolvedPackage},
+    lockfile::File,
     platform::{Platform, PlatformKind},
     project_kind::ProjectKind,
     version::exact_version,
@@ -31,7 +31,6 @@ use crate::{
     context::AppContext,
     error::ProviderError,
     modrinth_updates::UpdateFilters,
-    Resolved,
 };
 
 #[async_trait]
@@ -207,11 +206,9 @@ impl<'a> ModrinthLookup<'a> {
             channel: None,
             ..self.addon.clone()
         });
-        let package = ResolvedPackage::of_inputs(downloads_of(&files)?);
-
-        Ok(Resolved {
+        Ok(ResolvedAddon {
             version_number: Some(version.version_number.clone()),
-            ..Resolved::new(resolved, package)
+            ..ResolvedAddon::new(resolved, output_of(&files)?)
         })
     }
 }
@@ -292,7 +289,7 @@ fn select_files<'a>(
         .collect()
 }
 
-fn downloads_of(files: &[&ModrinthFile]) -> Result<Vec<PinnedInput>, ProviderError> {
+fn output_of(files: &[&ModrinthFile]) -> Result<Vec<File>, ProviderError> {
     files
         .iter()
         .map(|file| {
@@ -301,7 +298,7 @@ fn downloads_of(files: &[&ModrinthFile]) -> Result<Vec<PinnedInput>, ProviderErr
                 (ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()),
             ]))?;
 
-            Ok(PinnedInput::Download(DownloadAddon {
+            Ok(File::from(&DownloadAddon {
                 url: file.url.clone(),
                 path: RelativePath::parse(&file.filename)?,
                 checksums: Some(checksums),

@@ -6,18 +6,13 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{
-        curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonMeta,
-        AddonSource,
+        curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource,
     },
-    package::{
-        folder::{PinnedFile, PinnedFolder},
-        source::PinnedInput,
-        ResolvedPackage,
-    },
+    lockfile::File,
 };
 use mcman_modpack::packweave::{
     PackweaveContent, PackweaveContentType, PackweaveError, PackweaveIndex, PackweaveIndexFile,
-    PackweavePackReader, PackweaveProvider, PackweaveSource,
+    PackweavePackReader, PackweaveProvider, PackweaveSource, INDEX_JSON,
 };
 use mcman_output::Outcome;
 use mcman_types::Side;
@@ -27,7 +22,7 @@ use crate::{
     concurrency::join_at_most,
     context::CONCURRENCY,
     error::ProviderError,
-    include::{fetch_pack, folder_of, IncludedDownload, NamedPack, ReadPack},
+    include::{fetch_pack, on_side, pack_file, NamedPack, ReadPack},
 };
 
 pub(super) async fn read(
@@ -37,8 +32,22 @@ pub(super) async fn read(
     let (app, named) = (context.app, &pack.location);
     let expected = pack.checksums.as_ref();
     let fetched = fetch_pack(app, context.manifest, named, expected).await?;
+    let pack_location = fetched.location.clone();
+    let manifest_checksums = sha512_of(&fetched.bytes)?;
+    let checksums = match pack.checksums.clone() {
+        Some(requested) => requested.merge(manifest_checksums),
+        None => manifest_checksums,
+    };
     let reader = PackweavePackReader::parse(fetched.location, &fetched.bytes)?;
     let index = reader.fetch_index(&app.cached_http).await?;
+    let index_bytes = pack_location
+        .join(INDEX_JSON)?
+        .read_bytes(&app.cached_http)
+        .await?;
+    let index_file = File {
+        checksums: Some(sha512_of(&index_bytes)?),
+        ..File::at(RelativePath::parse(INDEX_JSON)?)
+    };
     let content_files = index
         .files
         .iter()
@@ -49,16 +58,22 @@ pub(super) async fn read(
         reader: &reader,
     };
     let tasks = content_files.map(|(kind, file)| contents.resolve(kind, file));
-    let downloads: Vec<Option<ResolvedPackage>> = join_at_most(CONCURRENCY, tasks)
+    let mut files: Vec<File> = join_at_most(CONCURRENCY, tasks)
         .await
         .into_iter()
         .collect::<Result<_, _>>()?;
-    let copied = copied_files(&folder_of(&named.to_string()), &index)?;
+    files.extend(copied_files(&index)?);
 
     Ok(ReadPack {
-        checksums: pack.checksums.clone(),
-        packages: downloads.into_iter().flatten().chain(copied).collect(),
+        pack: vec![pack_file(&pack.location, checksums)?, index_file],
+        files,
     })
+}
+
+fn sha512_of(bytes: &[u8]) -> Result<Checksums, ProviderError> {
+    let algorithm = ChecksumAlgorithm::Sha512;
+
+    Ok(Checksums::new(algorithm, algorithm.digest(bytes))?)
 }
 
 struct PackweaveContents<'a> {
@@ -71,7 +86,7 @@ impl PackweaveContents<'_> {
         &self,
         kind: PackweaveContentType,
         file: &PackweaveIndexFile,
-    ) -> Result<Option<ResolvedPackage>, ProviderError> {
+    ) -> Result<File, ProviderError> {
         let http = &self.context.app.cached_http;
         let task = self.context.parent.task(file.path.to_string());
         let content = self.reader.read_content(http, file).await?;
@@ -90,14 +105,11 @@ impl PackweaveContents<'_> {
             .join(&RelativePath::parse(&source.filename)?);
         let download = self.download(source, path).await?;
 
-        Ok(Some(
-            IncludedDownload {
-                download,
-                side: content.runs_on(),
-                source: listed_source(&content, source),
-            }
-            .into(),
-        ))
+        Ok(File {
+            addon: listed_source(&content, source),
+            meta: on_side(content.runs_on()),
+            ..File::from(&download)
+        })
     }
 
     async fn download(
@@ -135,17 +147,13 @@ impl PackweaveContents<'_> {
 fn listed_source(content: &PackweaveContent, source: &PackweaveSource) -> Option<AddonSource> {
     let id = source.id.clone()?;
     let version = source.version_id.clone()?;
-    let project = Some(source.slug.clone())
-        .filter(|slug| !slug.is_empty())
-        .unwrap_or(id);
 
     match content.preferred {
-        PackweaveProvider::Modrinth => Some(AddonSource::Modrinth(ModrinthAddon::new(
-            project,
-            Some(version),
-        ))),
+        PackweaveProvider::Modrinth => {
+            Some(AddonSource::Modrinth(ModrinthAddon::new(id, Some(version))))
+        }
         PackweaveProvider::Curseforge => Some(AddonSource::CurseForge(CurseForgeAddon {
-            project,
+            project: id,
             version: Some(version),
             channel: None,
         })),
@@ -153,50 +161,32 @@ fn listed_source(content: &PackweaveContent, source: &PackweaveSource) -> Option
     }
 }
 
-fn copied_files(
-    pack_folder: &str,
-    index: &PackweaveIndex,
-) -> Result<Vec<ResolvedPackage>, ProviderError> {
-    let mut by_side = Vec::new();
+fn copied_files(index: &PackweaveIndex) -> Result<Vec<File>, ProviderError> {
+    let mut copied = Vec::new();
 
     for side in [Side::Both, Side::Client, Side::Server] {
-        let files = index
-            .files
-            .iter()
-            .filter(|file| file.runs_on() == side)
-            .filter_map(|file| Some((file.copied_to()?, file)))
-            .map(|(destination, file)| pinned_file(destination, file))
-            .collect::<Result<Vec<_>, ProviderError>>()?;
-        if files.is_empty() {
-            continue;
+        for file in index.files.iter().filter(|file| file.runs_on() == side) {
+            if let Some(destination) = file.copied_to() {
+                copied.push(File {
+                    meta: on_side(side),
+                    ..copied_file(destination, file)?
+                });
+            }
         }
-
-        let folder = PinnedFolder {
-            location: pack_folder.to_owned(),
-            files,
-        };
-        by_side.push(ResolvedPackage {
-            meta: AddonMeta {
-                side: side.narrowed(),
-                ..AddonMeta::default()
-            },
-            ..ResolvedPackage::of_inputs(vec![PinnedInput::Folder(folder)])
-        });
     }
 
-    Ok(by_side)
+    Ok(copied)
 }
 
-fn pinned_file(
+fn copied_file(
     destination: RelativePath,
     file: &PackweaveIndexFile,
-) -> Result<PinnedFile, ProviderError> {
-    Ok(PinnedFile {
-        path_in_folder: file.path.as_path().to_owned(),
-        destination,
-        checksums: Checksums::new(ChecksumAlgorithm::Sha1, file.sha1.clone())
-            .map_err(PackweaveError::invalid_checksums(&file.path))?,
-        executable: false,
-        url: None,
+) -> Result<File, ProviderError> {
+    let checksums = Checksums::new(ChecksumAlgorithm::Sha1, file.sha1.clone())
+        .map_err(PackweaveError::invalid_checksums(&file.path))?;
+
+    Ok(File {
+        checksums: Some(checksums),
+        ..File::copied(file.path.clone(), destination)
     })
 }

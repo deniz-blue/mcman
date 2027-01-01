@@ -1,5 +1,5 @@
 use mcman_io::{checksum::Checksums, relative_path::RelativePath};
-use mcman_model::{addons::download::DownloadAddon, lockfile::PackageEntry, manifest::PackFormat};
+use mcman_model::{addons::download::DownloadAddon, manifest::PackFormat, target::TargetEntry};
 use mcman_modpack::mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackWriter, INDEX_CHECKSUMS};
 use mcman_store::StoredObject;
 use mcman_types::Side;
@@ -10,10 +10,10 @@ use crate::project::targets::SelectedTarget;
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
-pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
-    match entry.package.plain_downloads() {
+pub fn needs_files(entry: &TargetEntry) -> bool {
+    match entry.plain_downloads() {
         Some(downloads) => downloads
-            .into_iter()
+            .iter()
             .any(|download| index_fields(download).is_none()),
         None => true,
     }

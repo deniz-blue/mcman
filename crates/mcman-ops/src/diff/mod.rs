@@ -1,4 +1,4 @@
-use mcman_model::{lockfile::LockedTarget, platform::Platform};
+use mcman_model::{platform::Platform, target::ResolvedTarget};
 use mcman_resolve::identified::IdentifiedFiles;
 
 pub mod addon;
@@ -29,16 +29,17 @@ pub struct LockfileDiff {
 
 impl LockfileDiff {
     pub fn between(
-        before: &[LockedTarget],
-        after: &[LockedTarget],
+        before: &[ResolvedTarget],
+        after: &[ResolvedTarget],
         identified: &IdentifiedFiles,
     ) -> Self {
-        let targets_missing_from = |some: &[LockedTarget], other: &[LockedTarget]| -> Vec<String> {
-            some.iter()
-                .filter(|target| !other.iter().any(|held| held.name == target.name))
-                .map(|target| target.name.clone())
-                .collect()
-        };
+        let targets_missing_from =
+            |some: &[ResolvedTarget], other: &[ResolvedTarget]| -> Vec<String> {
+                some.iter()
+                    .filter(|target| !other.iter().any(|held| held.name == target.name))
+                    .map(|target| target.name.clone())
+                    .collect()
+            };
         let (added_targets, removed_targets) = if before.is_empty() {
             (Vec::new(), Vec::new())
         } else {
@@ -69,7 +70,7 @@ impl LockfileDiff {
 trait Compared: Sized + Clone + PartialEq {
     type Change: Clone + PartialEq;
 
-    fn all_in(target: &LockedTarget, identified: &IdentifiedFiles) -> Vec<Self>;
+    fn all_in(target: &ResolvedTarget, identified: &IdentifiedFiles) -> Vec<Self>;
 
     fn changes(before: Vec<Self>, after: Vec<Self>) -> Vec<Self::Change>;
 
@@ -78,11 +79,11 @@ trait Compared: Sized + Clone + PartialEq {
 
 struct ChangeInTargets<'a, T> {
     change: T,
-    targets: Vec<&'a LockedTarget>,
+    targets: Vec<&'a ResolvedTarget>,
 }
 
 impl<'a, T: PartialEq> ChangeInTargets<'a, T> {
-    fn record(found: &mut Vec<Self>, change: T, target: &'a LockedTarget) {
+    fn record(found: &mut Vec<Self>, change: T, target: &'a ResolvedTarget) {
         match found.iter_mut().find(|known| known.change == change) {
             Some(known) => {
                 if !known.targets.iter().any(|held| held.name == target.name) {
@@ -98,12 +99,12 @@ impl<'a, T: PartialEq> ChangeInTargets<'a, T> {
 }
 
 struct TargetItems<'a, I> {
-    target: &'a LockedTarget,
+    target: &'a ResolvedTarget,
     items: Vec<I>,
 }
 
 impl<'a, I: Compared> TargetItems<'a, I> {
-    fn of(targets: &'a [LockedTarget], identified: &IdentifiedFiles) -> Vec<Self> {
+    fn of(targets: &'a [ResolvedTarget], identified: &IdentifiedFiles) -> Vec<Self> {
         targets
             .iter()
             .map(|target| Self {
@@ -123,8 +124,8 @@ impl<'a, I: Compared> TargetItems<'a, I> {
 }
 
 fn targeted_changes<I: Compared>(
-    before: &[LockedTarget],
-    after: &[LockedTarget],
+    before: &[ResolvedTarget],
+    after: &[ResolvedTarget],
     identified: &IdentifiedFiles,
 ) -> Vec<TargetedChange<I::Change>> {
     let before = TargetItems::<I>::of(before, identified);
@@ -169,11 +170,11 @@ fn record_unshared<'a, I: Compared>(
         held.iter()
             .filter(|held| TargetItems::named(other, &held.target.name).is_none())
             .map(|held| (held.target, held.items.clone()))
-            .collect::<Vec<(&'a LockedTarget, Vec<I>)>>()
+            .collect::<Vec<(&'a ResolvedTarget, Vec<I>)>>()
     };
     let removed = unshared(before, after);
     let added = unshared(after, before);
-    let all_of = |targets: &[(&LockedTarget, Vec<I>)]| -> Vec<I> {
+    let all_of = |targets: &[(&ResolvedTarget, Vec<I>)]| -> Vec<I> {
         let mut items = Vec::new();
         for item in targets.iter().flat_map(|(_, items)| items) {
             if !items.contains(item) {
@@ -185,7 +186,7 @@ fn record_unshared<'a, I: Compared>(
     };
 
     for change in I::changes(all_of(&removed), all_of(&added)) {
-        let having = |targets: &[(&'a LockedTarget, Vec<I>)]| -> Vec<&'a LockedTarget> {
+        let having = |targets: &[(&'a ResolvedTarget, Vec<I>)]| -> Vec<&'a ResolvedTarget> {
             targets
                 .iter()
                 .filter(|(_, items)| items.iter().any(|item| item.is_subject_of(&change)))

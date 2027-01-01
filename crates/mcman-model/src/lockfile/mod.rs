@@ -4,7 +4,6 @@ use std::{
 };
 
 use kdl::{KdlDocument, KdlNode, KdlValue};
-use mcman_kdl::{EntryDescription, ValueKind};
 use miette::Diagnostic;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -12,23 +11,12 @@ use thiserror::Error;
 use crate::platform::Platform;
 
 mod entry;
-mod locked;
-mod package;
-mod target;
 
 pub use entry::{Entry, File};
-pub use locked::{Locked, LockedAddon, LockedInclude};
-pub use package::{DeclaredPackage, LockedPackage};
-pub use target::{LockedTarget, PackageEntry};
 
 pub const LOCKFILE_VERSION: u64 = 2;
 
 const LOCKFILE_NAME: &str = "mcman.lock";
-const DIRECTORY: EntryDescription = EntryDescription::new(
-    "lock:dir",
-    ValueKind::Text,
-    "the folder the entry is installed into",
-);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lockfile {
@@ -86,6 +74,23 @@ impl Lockfile {
         }
 
         serde_json::from_str(text).map(Some).map_err(unreadable)
+    }
+
+    pub fn add(&mut self, key: String, entry: Entry) {
+        match self.entries.entry(key) {
+            std::collections::btree_map::Entry::Vacant(free) => {
+                free.insert(entry);
+            }
+            std::collections::btree_map::Entry::Occupied(mut held) => {
+                held.get_mut().input.extend(entry.input);
+            }
+        }
+    }
+
+    pub fn keep(&mut self, held: Lockfile) {
+        for (key, entry) in held.entries {
+            self.entries.entry(key).or_insert(entry);
+        }
     }
 
     pub fn to_json(&self) -> String {

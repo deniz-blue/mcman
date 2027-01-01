@@ -5,7 +5,6 @@ use mcman_api::forge::ForgeMavenClient;
 use mcman_model::{
     addons::{download::DownloadAddon, forge::ForgeAddon, install::InstallKind, AddonSource},
     lockfile::Entry,
-    package::ResolvedPackage,
     platform::{Platform, PlatformKind},
 };
 use mcman_store::StoredObject;
@@ -13,13 +12,13 @@ use zip::{result::ZipError, ZipArchive};
 
 use crate::{
     addon::{
-        exact, installer::package_from_installer, written_platform, ResolveAddon, ResolveContext,
-        ResolvedAddon,
+        exact,
+        installer::{installed_by, installer_build},
+        written_platform, AddonBuild, ResolveAddon, ResolveContext, ResolvedAddon,
     },
     context::AppContext,
     error::ProviderError,
     platform::latest::latest_forge,
-    Resolved,
 };
 
 const INSTALLER_COMMAND_LINE: &str = "net/minecraftforge/installer/SimpleInstaller.class";
@@ -47,13 +46,12 @@ impl ResolveAddon for ForgeAddon {
             return Err(ProviderError::NoClientInstall { loader: named });
         }
 
-        let package = package_from_installer(installer, self.install)?;
         let resolved = AddonSource::Forge(Self {
             install: self.install,
             version: Some(version),
         });
 
-        Ok(Resolved::new(resolved, package))
+        installed_by(resolved, &installer, self.install)
     }
 
     fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
@@ -67,14 +65,8 @@ impl ResolveAddon for ForgeAddon {
         asked_about
     }
 
-    fn packages_from_lock(
-        &self,
-        entry: &Entry,
-        _platforms: &[Platform],
-    ) -> Option<Vec<ResolvedPackage>> {
-        let package = package_from_installer(entry.input_download()?, self.install).ok()?;
-
-        Some(vec![package])
+    fn build(&self, entry: &Entry) -> Result<Option<AddonBuild>, ProviderError> {
+        installer_build(entry, self.install)
     }
 }
 

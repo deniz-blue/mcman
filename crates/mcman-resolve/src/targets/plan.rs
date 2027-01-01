@@ -1,9 +1,10 @@
-use mcman_io::relative_path::RelativePath;
+use mcman_io::{location::Location, relative_path::RelativePath};
+use mcman_kdl::Spanned;
 use mcman_model::{
-    addons::{AddonMeta, AddonSource},
+    addons::Addon,
     flat::FlatTarget,
-    lockfile::{DeclaredPackage, Locked},
-    manifest::{Include, IncludedFrom},
+    lockfile::Entry,
+    manifest::{Include, Package},
     platform::Platform,
 };
 use tokio::sync::Semaphore;
@@ -20,42 +21,41 @@ use crate::{
     },
 };
 
-pub struct TargetEntry<D> {
-    pub held: Option<Locked<D>>,
-    pub lock: LockedOrPending<Locked<D>>,
-    pub meta: Option<AddonMeta>,
+pub struct Planned<'a, D> {
+    pub declared: &'a Spanned<D>,
     pub directory: RelativePath,
+    pub key: String,
+    pub held: Option<Entry>,
+    pub lock: LockedOrPending<Entry>,
 }
 
-pub struct PlannedTarget {
+pub struct PlannedTarget<'a> {
     pub platforms: Vec<Platform>,
-    pub addons: Vec<TargetEntry<AddonSource>>,
-    pub includes: Vec<TargetEntry<Include>>,
-    pub packages: Vec<TargetEntry<DeclaredPackage>>,
+    pub uses: Vec<Planned<'a, Addon>>,
+    pub includes: Vec<Planned<'a, Include>>,
+    pub packages: Vec<Planned<'a, Package>>,
 }
 
 pub struct ResolvedEntries {
-    pub addons: EntryResults<Locked<AddonSource>>,
-    pub includes: EntryResults<Locked<Include>>,
-    pub packages: EntryResults<Locked<DeclaredPackage>>,
+    pub uses: EntryResults<Entry>,
+    pub includes: EntryResults<Entry>,
+    pub packages: EntryResults<Entry>,
 }
 
 pub struct ResolvePlan<'a> {
     pub reuse: &'a LockfileReuse,
     held: LockedLines<'a>,
-    root: &'a RelativePath,
-    pub addons: SharedEntries<AddonKey<'a>>,
+    pub uses: SharedEntries<AddonKey<'a>>,
     pub includes: SharedEntries<IncludeKey<'a>>,
     pub packages: SharedEntries<PackageKey<'a>>,
 }
 
 impl<'a> ResolvePlan<'a> {
-    pub fn new(reuse: &'a LockfileReuse, held: LockedLines<'a>, root: &'a RelativePath) -> Self {
+    pub fn new(reuse: &'a LockfileReuse, held: LockedLines<'a>) -> Self {
         Self {
             reuse,
             held,
-            root,
-            addons: SharedEntries::new(),
+            uses: SharedEntries::new(),
             includes: SharedEntries::new(),
             packages: SharedEntries::new(),
         }
@@ -66,12 +66,12 @@ impl<'a> ResolvePlan<'a> {
         index: usize,
         target: &'a FlatTarget,
         resolved: LockedPlatforms,
-    ) -> Option<PlannedTarget> {
+    ) -> Option<PlannedTarget<'a>> {
         if !resolved.failed {
             let platforms = resolved.platforms;
 
             return Some(PlannedTarget {
-                addons: self.add_addons(index, target, &platforms),
+                uses: self.add_uses(index, target, &platforms),
                 includes: self.add_includes(index, target, &platforms),
                 packages: self.add_packages(index, target, &platforms),
                 platforms,
@@ -81,31 +81,32 @@ impl<'a> ResolvePlan<'a> {
         None
     }
 
-    fn add_addons(
+    fn add_uses(
         &mut self,
         index: usize,
         target: &'a FlatTarget,
         platforms: &[Platform],
-    ) -> Vec<TargetEntry<AddonSource>> {
-        let addons = target.scope.addons().map(|(addon, folder)| {
-            let held = self.held.addon(&addon.value, folder, platforms);
-            let key = AddonKey {
+    ) -> Vec<Planned<'a, Addon>> {
+        let uses = target.scope.addons().map(|(addon, folder)| {
+            let held = self.held.addon(&addon.value, platforms);
+            let key = addon.value.source.lock_key(platforms);
+            let shared = AddonKey {
                 declared: addon,
-                key: addon.value.source.lock_key(platforms),
+                key: key.clone(),
                 platforms: platforms.to_vec(),
-                folder,
             };
             let reused = self.reuse.held(&addon.value, held.as_ref());
 
-            TargetEntry {
-                held,
-                lock: self.addons.add_unless_locked(index, key, reused),
-                meta: Some(addon.meta.clone()),
+            Planned {
+                declared: addon,
                 directory: folder.clone(),
+                key,
+                lock: self.uses.add_unless_locked(index, shared, reused),
+                held,
             }
         });
 
-        addons.collect()
+        uses.collect()
     }
 
     fn add_includes(
@@ -113,25 +114,33 @@ impl<'a> ResolvePlan<'a> {
         index: usize,
         target: &'a FlatTarget,
         platforms: &[Platform],
-    ) -> Vec<TargetEntry<Include>> {
+    ) -> Vec<Planned<'a, Include>> {
         let includes = target.scope.includes.iter().map(|include| {
-            let held = self.held.include(&include.value, platforms);
-            let key = IncludeKey {
-                declared: include,
-                key: include.value.lock_key(platforms),
-                platforms: match include.value.pack().from {
-                    IncludedFrom::Use(_) => platforms.to_vec(),
-                    IncludedFrom::Location(_) => Vec::new(),
-                },
-                folder: self.root,
-            };
-            let reused = self.reuse.held(&include.value, held.as_ref());
+            let held = self.held.include(&include.value, platforms).cloned();
+            let reusable = self.reuse.held(&include.value, held.as_ref());
+            let pack = include.value.pack();
+            let is_local = matches!(pack.location(), Some(Location::Path(_)));
+            let rereads = is_local && reusable.is_some() && self.reuse.resolves();
+            let reused = reusable.clone().filter(|locked| {
+                let mut looked_up = pack.excludes.iter().filter(|it| it.needs_lookup());
 
-            TargetEntry {
+                !rereads && looked_up.all(|it| locked.input.contains_key(&it.lock_key(&[])))
+            });
+            let key = include.value.lock_key(platforms);
+            let shared = IncludeKey {
+                declared: include,
+                key: key.clone(),
+                platforms: platforms.to_vec(),
+                held: reusable,
+                rereads,
+            };
+
+            Planned {
+                declared: include,
+                directory: RelativePath::root(),
+                key,
+                lock: self.includes.add_unless_locked(index, shared, reused),
                 held,
-                lock: self.includes.add_unless_locked(index, key, reused),
-                meta: None,
-                directory: self.root.clone(),
             }
         });
 
@@ -143,35 +152,42 @@ impl<'a> ResolvePlan<'a> {
         index: usize,
         target: &'a FlatTarget,
         platforms: &[Platform],
-    ) -> Vec<TargetEntry<DeclaredPackage>> {
+    ) -> Vec<Planned<'a, Package>> {
         let packages = target.scope.packages().map(|(declaration, folder)| {
-            let requested = DeclaredPackage {
-                name: declaration.name.clone(),
-                declaration_hash: declaration.content_hash(),
-            };
-            let held = self.held.package(&declaration.value, folder, platforms);
-            let reread = held.clone().filter(|_| {
-                declaration.reads_local_files() && self.reuse.reuses(&declaration.name)
+            let package = &declaration.value;
+            let held = self.held.package(package, platforms);
+            let key = package.lock_key(platforms);
+            let reuses = self.reuse.reuses(&package.name);
+            let reused = held.clone().filter(|held| {
+                reuses
+                    && !package.reads_local_files()
+                    && package
+                        .inputs
+                        .iter()
+                        .all(|input| held.input.contains_key(&input.value.lock_key(platforms)))
             });
-            let reused = match reread {
-                Some(_) => None,
-                None => self.reuse.held(&declaration.value, held.as_ref()),
-            };
-            let key = PackageKey {
+            let held_inputs = package.inputs.iter().map(|input| {
+                let is_asked_again = !reuses || !input.value.is_pinned_by_lockfile();
+
+                (!is_asked_again)
+                    .then(|| self.held.input(&key, &input.value, platforms))
+                    .flatten()
+            });
+            let shared = PackageKey {
                 declared: declaration,
-                key: declaration.value.lock_key(platforms),
-                requested,
+                key: key.clone(),
                 platforms: platforms.to_vec(),
-                folder,
-                reread,
-                recipe_may_change: self.reuse.resolves(),
+                held_inputs: held_inputs.collect(),
+                is_written: held.is_some(),
+                may_look_up: self.reuse.resolves(),
             };
 
-            TargetEntry {
-                held,
-                lock: self.packages.add_unless_locked(index, key, reused),
-                meta: Some(declaration.meta.clone()),
+            Planned {
+                declared: declaration,
                 directory: folder.clone(),
+                key,
+                lock: self.packages.add_unless_locked(index, shared, reused),
+                held,
             }
         });
 
@@ -184,8 +200,8 @@ impl<'a> ResolvePlan<'a> {
         failures: &mut Failures,
     ) -> ResolvedEntries {
         let limit = Semaphore::new(CONCURRENCY);
-        let (addons, includes, packages) = tokio::join!(
-            self.addons.run(&limit, |shared_entry| resolve_run
+        let (uses, includes, packages) = tokio::join!(
+            self.uses.run(&limit, |shared_entry| resolve_run
                 .resolve_shared(shared_entry)),
             self.includes.run(&limit, |shared_entry| resolve_run
                 .resolve_shared(shared_entry)),
@@ -194,9 +210,7 @@ impl<'a> ResolvePlan<'a> {
         );
 
         ResolvedEntries {
-            addons: self
-                .addons
-                .record_failures(addons, failures, AddonKey::name),
+            uses: self.uses.record_failures(uses, failures, AddonKey::name),
             includes: self
                 .includes
                 .record_failures(includes, failures, IncludeKey::name),
@@ -207,7 +221,7 @@ impl<'a> ResolvePlan<'a> {
     }
 
     pub fn count_never_needed(&self) -> usize {
-        self.addons.count_never_needed()
+        self.uses.count_never_needed()
             + self.includes.count_never_needed()
             + self.packages.count_never_needed()
     }

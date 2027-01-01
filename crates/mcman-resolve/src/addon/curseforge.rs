@@ -11,7 +11,6 @@ use mcman_model::{
         channel::Channel, curseforge::CurseForgeAddon, download::DownloadAddon,
         version_request::VersionRequest, AddonSource,
     },
-    package::ResolvedPackage,
     platform::{Platform, PlatformKind},
     project_kind::ProjectKind,
 };
@@ -19,7 +18,6 @@ use mcman_model::{
 use crate::{
     addon::{loader_names, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
-    Resolved,
 };
 
 #[async_trait]
@@ -35,7 +33,7 @@ impl ResolveAddon for CurseForgeAddon {
             channel: None,
         });
 
-        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+        Ok(ResolvedAddon::downloading(resolved, &download))
     }
 
     fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {

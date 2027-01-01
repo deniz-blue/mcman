@@ -9,11 +9,7 @@ use mcman_api::{
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, fabric::FabricAddon, install::InstallKind, AddonSource},
-    lockfile::Entry,
-    package::{
-        source::{profile::FabricProfile, PinnedInput},
-        ResolvedPackage,
-    },
+    lockfile::File,
     platform::{Platform, PlatformKind},
     version::LATEST,
 };
@@ -22,7 +18,6 @@ use crate::{
     addon::{exact, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
     context::AppContext,
     error::ProviderError,
-    Resolved,
 };
 
 #[async_trait]
@@ -40,14 +35,14 @@ impl ResolveAddon for FabricAddon {
         };
 
         let loader = lookup.loader().await?;
-        let (installer, package) = match self.install {
+        let (installer, output) = match self.install {
             InstallKind::Server => {
                 let installer = lookup.installer().await?;
-                let package = lookup.server_launcher(&loader, &installer).await?;
+                let launcher = lookup.server_launcher(&loader, &installer).await?;
 
-                (Some(installer), package)
+                (Some(installer), vec![File::from(&launcher)])
             }
-            InstallKind::Client => (None, lookup.client_profile(&loader).await?),
+            InstallKind::Client => (None, lookup.client_files(&loader).await?),
         };
         let resolved = AddonSource::Fabric(Self {
             install: self.install,
@@ -55,7 +50,7 @@ impl ResolveAddon for FabricAddon {
             installer,
         });
 
-        Ok(Resolved::new(resolved, package))
+        Ok(ResolvedAddon::new(resolved, output))
     }
 
     fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
@@ -67,26 +62,6 @@ impl ResolveAddon for FabricAddon {
         }
 
         asked_about
-    }
-
-    fn packages_from_lock(
-        &self,
-        entry: &Entry,
-        platforms: &[Platform],
-    ) -> Option<Vec<ResolvedPackage>> {
-        let mut inputs = Vec::new();
-        for file in &entry.output {
-            inputs.push(match file.download() {
-                Some(download) => PinnedInput::Download(download),
-                None => PinnedInput::Profile(FabricProfile {
-                    path: file.path.clone(),
-                    minecraft: Platform::minecraft_version(platforms)?.to_owned(),
-                    loader: self.loader.clone()?,
-                }),
-            });
-        }
-
-        Some(vec![ResolvedPackage::of_inputs(inputs)])
     }
 }
 
@@ -127,7 +102,7 @@ impl FabricLookup<'_> {
         &self,
         loader: &str,
         installer: &str,
-    ) -> Result<ResolvedPackage, ProviderError> {
+    ) -> Result<DownloadAddon, ProviderError> {
         let minecraft = self.minecraft;
         let request = DownloadAddon {
             url: self
@@ -139,29 +114,22 @@ impl FabricLookup<'_> {
             checksums: None,
             size: None,
         };
-        let download = self.context.pin_download(&request).await?;
-
-        Ok(ResolvedPackage::from(download))
+        self.context.pin_download(&request).await
     }
 
-    async fn client_profile(&self, loader: &str) -> Result<ResolvedPackage, ProviderError> {
+    async fn client_files(&self, loader: &str) -> Result<Vec<File>, ProviderError> {
         let document = self
             .client
             .client_profile_document(self.minecraft, loader)
             .await?;
         let id = &document.profile.id;
-        let description = FabricProfile {
-            path: RelativePath::parse(&format!("versions/{id}/{id}.json"))?,
-            minecraft: self.minecraft.to_owned(),
-            loader: loader.to_owned(),
-        };
+        let profile = File::at(RelativePath::parse(&format!("versions/{id}/{id}.json"))?);
         let libraries = document.profile.libraries.iter();
         let libraries = try_join_all(libraries.map(|library| self.pin_library(library))).await?;
 
-        let mut inputs = vec![PinnedInput::Profile(description)];
-        inputs.extend(libraries.into_iter().map(PinnedInput::Download));
+        let libraries = libraries.iter().map(File::from);
 
-        Ok(ResolvedPackage::of_inputs(inputs))
+        Ok([profile].into_iter().chain(libraries).collect())
     }
 
     async fn pin_library(&self, library: &FabricLibrary) -> Result<DownloadAddon, ProviderError> {
@@ -187,21 +155,20 @@ impl FabricLookup<'_> {
 impl AppContext {
     pub(crate) async fn fabric_profile_text(
         &self,
-        profile: &FabricProfile,
+        minecraft: &str,
+        loader: &str,
     ) -> Result<String, ProviderError> {
         let meta =
             FabricMetaClient::with_base_url(self.cached_http.clone(), &self.api_urls.fabric_meta);
-        let mut document = meta
-            .client_profile_document(&profile.minecraft, &profile.loader)
-            .await?;
+        let mut document = meta.client_profile_document(minecraft, loader).await?;
         let mojang =
             MojangClient::with_base_url(self.cached_http.clone(), &self.api_urls.mojang_meta);
         let released = mojang.version_manifest().await?;
         let released = released
-            .find(&profile.minecraft)
+            .find(minecraft)
             .map(|version| version.release_time.clone())
             .ok_or_else(|| ProviderError::NoMatchingVersion {
-                requested: profile.minecraft.clone(),
+                requested: minecraft.to_owned(),
             })?;
         // Fabric's meta server puts the time of each request in both of these.
         for key in ["releaseTime", "time"] {

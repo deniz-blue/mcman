@@ -1,10 +1,6 @@
 use mcman_io::location::Location;
-use mcman_io::relative_path::RelativePath;
-use mcman_model::{
-    lockfile::{Locked, LockedTarget, Lockfile},
-    package::ResolvedPackage,
-};
-use mcman_output::{Amount, Outcome, TaskHandle};
+use mcman_model::{lockfile::Lockfile, target::ResolvedTarget};
+use mcman_output::{Outcome, TaskHandle};
 use miette::Result;
 
 use crate::reuse::LockfileReuse;
@@ -13,7 +9,6 @@ use crate::{broken::BrokenEntries, context::AppContext, mismatches::Mismatches, 
 
 pub mod addon;
 pub mod affected_targets;
-mod artifacts;
 mod batch;
 pub mod broken;
 pub mod concurrency;
@@ -34,8 +29,10 @@ mod mismatches;
 pub mod modrinth_projects;
 pub mod modrinth_updates;
 pub mod modrinth_versions;
+mod outputs;
 mod package;
 pub mod package_cache;
+pub mod placement;
 mod platform;
 pub mod project;
 pub mod reuse;
@@ -44,7 +41,8 @@ pub(crate) mod targets;
 pub mod update;
 
 pub struct Resolution {
-    pub targets: Vec<LockedTarget>,
+    pub targets: Vec<ResolvedTarget>,
+    pub lockfile: Lockfile,
     pub broken: BrokenEntries,
 }
 
@@ -84,8 +82,14 @@ pub async fn resolve_all(
     }
     mismatches.into_result()?;
 
+    let mut lockfile = resolutions.lockfile;
+    if !broken.is_empty() {
+        lockfile.keep(held.clone());
+    }
+
     Ok(Resolution {
         targets: resolutions.targets.into_iter().flatten().collect(),
+        lockfile,
         broken,
     })
 }
@@ -97,37 +101,4 @@ fn report_reused_entries(parent: &TaskHandle, count: usize) {
         count => format!("{count} locked entries"),
     };
     parent.task(entries).finish(Outcome::Skipped, None);
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Resolved<A> {
-    pub resolved: A,
-    pub packages: Vec<ResolvedPackage>,
-    pub version_number: Option<String>,
-}
-
-impl<A> Resolved<A> {
-    pub fn new(resolved: A, package: ResolvedPackage) -> Self {
-        Self {
-            resolved,
-            packages: vec![package],
-            version_number: None,
-        }
-    }
-
-    fn download_size(&self) -> Option<Amount> {
-        let downloads = self.packages.iter().flat_map(ResolvedPackage::downloads);
-        let total: u64 = downloads.filter_map(|download| download.size).sum();
-
-        (total > 0).then_some(Amount::Bytes(total))
-    }
-
-    fn locked_in(self, line: String, directory: &RelativePath) -> Locked<A> {
-        Locked {
-            line,
-            resolved: self.resolved,
-            directory: directory.clone(),
-            packages: self.packages,
-        }
-    }
 }

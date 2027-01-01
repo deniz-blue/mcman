@@ -8,8 +8,8 @@ use futures::{stream, StreamExt, TryStreamExt};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     flat::FlatTarget,
-    lockfile::{LockedTarget, PackageEntry},
     platform::{Platform, PlatformKind},
+    target::{ResolvedTarget, TargetEntry},
 };
 use mcman_output::TaskReporter;
 use mcman_store::ObjectKey;
@@ -48,7 +48,7 @@ pub struct CheckedTarget {
 
 struct TargetWithJars<'a> {
     flat: &'a FlatTarget,
-    locked: &'a LockedTarget,
+    locked: &'a ResolvedTarget,
     jars: Vec<TargetJar>,
 }
 
@@ -77,7 +77,7 @@ pub async fn check_targets(
         reporter.warn(entry.warning(project.flat.targets.len()));
     }
 
-    let locked: Vec<(&FlatTarget, &LockedTarget)> = selected
+    let locked: Vec<(&FlatTarget, &ResolvedTarget)> = selected
         .into_iter()
         .filter(|flat| !broken.includes_target(&flat.target.name))
         .filter_map(|flat| Some((flat, locked_target(&targets, &flat.target.name).ok()?)))
@@ -108,13 +108,13 @@ pub async fn check_without_downloading(
     let Some(locked) = locked_as_declared(ctx, project).await? else {
         return Ok(None);
     };
-    let entries: Vec<PackageEntry<'_>> = project
+    let entries: Vec<&TargetEntry> = project
         .flat
         .targets
         .iter()
         .zip(&locked)
-        .flat_map(|(flat, locked)| locked.package_entries(flat.target.kind.side()))
-        .filter(may_hold_jars)
+        .flat_map(|(flat, locked)| locked.entries_on(flat.target.kind.side()))
+        .filter(|entry| may_hold_jars(entry))
         .collect();
     let Some(cached) = packages_in_store(ctx, &entries).await? else {
         return Ok(None);
@@ -134,7 +134,7 @@ pub async fn check_without_downloading(
 
 async fn checked_targets(
     ctx: &AppContext,
-    listed: Vec<(&FlatTarget, &LockedTarget, Vec<ListedJar>)>,
+    listed: Vec<(&FlatTarget, &ResolvedTarget, Vec<ListedJar>)>,
     reporter: &TaskReporter,
 ) -> Result<Vec<CheckedTarget>> {
     let keys = listed.iter().flat_map(|(_, _, files)| files);
@@ -176,8 +176,8 @@ fn folder_of_jar(path: &RelativePath) -> Option<String> {
     (is_jar && matches!(folder.as_str(), "mods" | "plugins")).then_some(folder)
 }
 
-fn may_hold_jars(entry: &PackageEntry<'_>) -> bool {
-    match entry.package.plain_downloads() {
+fn may_hold_jars(entry: &TargetEntry) -> bool {
+    match entry.plain_downloads() {
         Some(downloads) => downloads
             .iter()
             .any(|download| folder_of_jar(&entry.directory.join(&download.path)).is_some()),
@@ -188,14 +188,14 @@ fn may_hold_jars(entry: &PackageEntry<'_>) -> bool {
 async fn cache_jars(
     ctx: &AppContext,
     project: &Project,
-    targets: &[(&FlatTarget, &LockedTarget)],
+    targets: &[(&FlatTarget, &ResolvedTarget)],
     reporter: &TaskReporter,
     broken: &mut BrokenEntries,
 ) -> CachedPackages {
     let listed: Vec<_> = targets
         .iter()
         .map(|(flat, locked)| {
-            let entries = locked.package_entries(flat.target.kind.side()).collect();
+            let entries = locked.entries_on(flat.target.kind.side()).collect();
 
             (flat.target.name.as_str(), entries)
         })
@@ -211,7 +211,7 @@ async fn cache_jars(
 
 fn jar_files(
     flat: &FlatTarget,
-    locked: &LockedTarget,
+    locked: &ResolvedTarget,
     cached: &CachedPackages,
 ) -> Result<Vec<ListedJar>> {
     let files = TargetFile::of_target(flat.target.kind, locked, cached)?;
@@ -259,7 +259,7 @@ async fn read_jars(
 
 fn declarations(
     flat: &FlatTarget,
-    locked: &LockedTarget,
+    locked: &ResolvedTarget,
 ) -> HashMap<(RelativePath, String), Declaration> {
     declared_entries(flat, locked)
         .into_iter()

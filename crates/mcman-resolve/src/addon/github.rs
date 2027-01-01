@@ -6,7 +6,6 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{download::DownloadAddon, github::GitHubAddon, AddonSource},
-    package::ResolvedPackage,
     platform::Platform,
     version::LATEST,
 };
@@ -15,7 +14,6 @@ use crate::{
     addon::{exact, loader_names, ResolveAddon, ResolveContext, ResolvedAddon},
     context::AppContext,
     error::ProviderError,
-    Resolved,
 };
 
 #[async_trait]
@@ -24,7 +22,7 @@ impl ResolveAddon for GitHubAddon {
         let (resolved, download) = resolve_download(context, self).await?;
         let resolved = AddonSource::GitHub(resolved);
 
-        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+        Ok(ResolvedAddon::downloading(resolved, &download))
     }
 
     fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {

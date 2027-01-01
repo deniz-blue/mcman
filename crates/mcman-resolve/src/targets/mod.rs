@@ -1,8 +1,5 @@
-use mcman_io::{location::Location, relative_path::RelativePath};
-use mcman_model::{
-    flat::FlatTarget,
-    lockfile::{Locked, LockedTarget, Lockfile},
-};
+use mcman_io::location::Location;
+use mcman_model::{flat::FlatTarget, lockfile::Lockfile, target::ResolvedTarget};
 use mcman_output::TaskHandle;
 
 use crate::{
@@ -20,7 +17,8 @@ mod plan;
 mod settle;
 
 pub struct Resolutions {
-    pub targets: Vec<Option<LockedTarget>>,
+    pub targets: Vec<Option<ResolvedTarget>>,
+    pub lockfile: Lockfile,
     pub failures: Vec<Failure>,
     pub reused_entries: usize,
 }
@@ -61,8 +59,7 @@ pub async fn resolve_targets(
     let mut failures = Failures::default();
     let platforms = resolve_platforms(&resolve_run, &declared, &mut failures).await;
 
-    let root = RelativePath::root();
-    let mut resolve_plan = ResolvePlan::new(reuse, held, &root);
+    let mut resolve_plan = ResolvePlan::new(reuse, held);
     let planned: Vec<_> = targets
         .iter()
         .zip(platforms.targets)
@@ -73,6 +70,7 @@ pub async fn resolve_targets(
         .resolve_entries(&resolve_run, &mut failures)
         .await;
 
+    let mut lockfile = Lockfile::default();
     let targets = planned
         .into_iter()
         .zip(targets)
@@ -80,28 +78,19 @@ pub async fn resolve_targets(
         .map(|(index, (planned, target))| {
             let lock_builder = TargetLockBuilder {
                 failures: &mut failures,
-                resolve_plan: &resolve_plan,
                 resolved_entries: &resolved_entries,
+                lockfile: &mut lockfile,
                 target: index,
             };
 
-            lock_builder.build(target, planned?)
+            Some(lock_builder.build(target, planned?))
         })
         .collect();
 
     Resolutions {
         targets,
+        lockfile,
         failures: failures.into_hit(),
         reused_entries: platforms.reused + resolve_plan.count_never_needed(),
     }
-}
-
-pub(crate) fn find_locked<'a, D>(
-    entries: &'a [Locked<D>],
-    line: &str,
-    directory: &RelativePath,
-) -> Option<&'a Locked<D>> {
-    entries
-        .iter()
-        .find(|entry| entry.directory == *directory && entry.line == line)
 }
