@@ -432,7 +432,7 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
         AddonSource::GitHub(addon) => Some(addon.repository.name().to_owned()),
         AddonSource::Maven(addon) => Some(FileName::read(&addon.artifact).project.to_owned()),
         AddonSource::Jenkins(addon) => addon.job.rsplit('/').next().map(str::to_owned),
-        AddonSource::PaperMc(addon) => Some(capitalized(&addon.project)),
+        AddonSource::PaperMc(addon) => Some(addon.title()),
         AddonSource::Fabric(addon) => Some(match addon.install {
             InstallKind::Server => "Fabric server launcher".to_owned(),
             InstallKind::Client => "Fabric client".to_owned(),
@@ -440,13 +440,7 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
         AddonSource::NeoForge(addon) => Some(format!("NeoForge {}", addon.install.name())),
         AddonSource::Forge(addon) => Some(format!("Forge {}", addon.install.name())),
         AddonSource::BuildTools(addon) => Some(addon.software.title().to_owned()),
-        AddonSource::Git(addon) => addon
-            .url
-            .trim_end_matches('/')
-            .trim_end_matches(".git")
-            .rsplit('/')
-            .next()
-            .map(str::to_owned),
+        AddonSource::Git(addon) => Some(addon.repository_name().to_owned()),
         AddonSource::Download(_) | AddonSource::File(_) | AddonSource::Folder(_) => None,
     }
 }
@@ -469,15 +463,6 @@ fn page_of(downloads: &PackageDownloads<'_>, declared: Option<&AddonSource>) -> 
     };
 
     page.map(String::from)
-}
-
-fn capitalized(word: &str) -> String {
-    let mut letters = word.chars();
-
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
 }
 
 fn normalized(name: &str) -> String {

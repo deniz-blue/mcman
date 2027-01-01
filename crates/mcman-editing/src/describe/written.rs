@@ -2,9 +2,17 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use mcman_model::addons::{
-    buildtools::BuildToolsAddon, download::DownloadAddon, fabric::FabricAddon, file::FileAddon,
-    folder::FolderAddon, forge::ForgeAddon, git::GitAddon, jenkins::JenkinsAddon,
-    maven::MavenAddon, neoforge::NeoForgeAddon, papermc::PaperMcAddon,
+    buildtools::BuildToolsAddon,
+    download::DownloadAddon,
+    fabric::FabricAddon,
+    file::FileAddon,
+    folder::FolderAddon,
+    forge::ForgeAddon,
+    git::{abbreviated_commit, GitAddon},
+    jenkins::JenkinsAddon,
+    maven::MavenAddon,
+    neoforge::NeoForgeAddon,
+    papermc::PaperMcAddon,
 };
 use mcman_model::satisfies::exact_version;
 use miette::Result;
@@ -12,9 +20,6 @@ use url::Url;
 
 use crate::describe::{AddonInfo, AddonVersionInfo, DescribeAddon};
 use mcman_resolve::context::AppContext;
-
-const COMMIT_LENGTH: usize = 40;
-const SHORT_COMMIT_LENGTH: usize = 7;
 
 fn titled(title: impl Into<String>, page: Option<Url>) -> Result<AddonInfo> {
     Ok(AddonInfo {
@@ -30,15 +35,6 @@ fn on_version(name: Option<String>, page: Option<Url>) -> Result<Option<AddonVer
         page,
         ..AddonVersionInfo::default()
     }))
-}
-
-fn capitalised(word: &str) -> String {
-    let mut letters = word.chars();
-
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
 }
 
 fn server_version(version: &Option<String>, build: &Option<String>) -> Option<String> {
@@ -73,7 +69,7 @@ impl DescribeAddon for MavenAddon {
 #[async_trait]
 impl DescribeAddon for PaperMcAddon {
     async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
-        titled(capitalised(&self.project), None)
+        titled(self.title(), None)
     }
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
@@ -147,27 +143,10 @@ impl DescribeAddon for JenkinsAddon {
     }
 }
 
-fn repository_name(url: &str) -> &str {
-    let trimmed = url.trim_end_matches('/');
-    let last = trimmed.rsplit(['/', ':']).next().unwrap_or(trimmed);
-
-    last.strip_suffix(".git").unwrap_or(last)
-}
-
-fn abbreviated_commit(rev: &str) -> &str {
-    let is_commit = rev.len() == COMMIT_LENGTH && rev.bytes().all(|byte| byte.is_ascii_hexdigit());
-
-    if is_commit {
-        &rev[..SHORT_COMMIT_LENGTH]
-    } else {
-        rev
-    }
-}
-
 #[async_trait]
 impl DescribeAddon for GitAddon {
     async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
-        titled(repository_name(&self.url), self.page())
+        titled(self.repository_name(), self.page())
     }
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {

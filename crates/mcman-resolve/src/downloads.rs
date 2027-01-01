@@ -1,7 +1,7 @@
 use crate::file_name::FileName;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::AddonSource,
+    addons::{git::abbreviated_commit, AddonSource},
     package::{
         source::{
             curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin, PinnedInput,
@@ -88,7 +88,7 @@ fn commit_of(packages: &[ResolvedPackage]) -> Option<String> {
     let mut inputs = packages.iter().flat_map(|package| &package.inputs);
 
     inputs.find_map(|input| match input {
-        PinnedInput::Git(git) => Some(git.commit.chars().take(7).collect()),
+        PinnedInput::Git(git) => Some(abbreviated_commit(&git.commit).to_owned()),
         _ => None,
     })
 }

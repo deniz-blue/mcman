@@ -42,6 +42,15 @@ addon_source! {
 }
 
 impl PaperMcAddon {
+    pub fn title(&self) -> String {
+        let mut letters = self.project.chars();
+
+        letters
+            .next()
+            .map(|first| first.to_uppercase().chain(letters).collect())
+            .unwrap_or_default()
+    }
+
     pub fn page(&self) -> Option<Url> {
         Url::parse(&format!("https://papermc.io/software/{}", self.project)).ok()
     }
