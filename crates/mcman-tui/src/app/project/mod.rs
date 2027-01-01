@@ -2,17 +2,17 @@ mod actions;
 mod body;
 mod keys;
 
+use mcman_editing::addable::kind_label;
+use mcman_model::addons::AddonKind;
 use std::{rc::Rc, time::Instant};
 
 use mcman_edit::{Entry, EntryId, PackHeader};
 use mcman_editing::{
     find::{GitHubListing, NextStep, SearchResult},
-    project_page::{has_project_page, PageRelease, PageRequest, ProjectPage},
+    project_page::{PageRelease, PageRequest, ProjectPage, KINDS_WITH_A_PROJECT_PAGE},
     releases::ListedChannel,
-    source_kind::SourceKind,
 };
-use mcman_model::addons::AddonSource;
-use mcman_model::project_kind::ProjectKind;
+use mcman_model::{addons::AddonSource, project_kind::ProjectKind};
 use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
 use url::Url;
 
@@ -85,28 +85,28 @@ pub(crate) fn bases_of(page: &ProjectPage) -> Bases {
     }
 }
 
-pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
+pub(crate) fn project_of(entry: &Entry) -> Option<(AddonKind, String)> {
     Some(match entry.addon()? {
-        AddonSource::Modrinth(modrinth) => (SourceKind::Modrinth, modrinth.id.clone()),
-        AddonSource::CurseForge(addon) => (SourceKind::CurseForge, addon.project.clone()),
-        AddonSource::Hangar(_) => (SourceKind::Hangar, entry.name.clone()),
-        AddonSource::Spigot(_) => (SourceKind::Spigot, entry.name.clone()),
-        AddonSource::GitHub(_) => (SourceKind::GitHub, entry.name.clone()),
+        AddonSource::Modrinth(modrinth) => (AddonKind::Modrinth, modrinth.id.clone()),
+        AddonSource::CurseForge(addon) => (AddonKind::CurseForge, addon.project.clone()),
+        AddonSource::Hangar(_) => (AddonKind::Hangar, entry.name.clone()),
+        AddonSource::Spigot(_) => (AddonKind::Spigot, entry.name.clone()),
+        AddonSource::GitHub(_) => (AddonKind::GitHub, entry.name.clone()),
         _ => return None,
     })
 }
 
-fn project_of_result(found: &SearchResult) -> Option<(SourceKind, String)> {
+fn project_of_result(found: &SearchResult) -> Option<(AddonKind, String)> {
     Some(match &found.next_step {
         NextStep::Add(addon) => match addon {
-            AddonSource::Modrinth(modrinth) => (SourceKind::Modrinth, modrinth.id.clone()),
-            AddonSource::CurseForge(found) => (SourceKind::CurseForge, found.project.clone()),
-            AddonSource::Hangar(hangar) => (SourceKind::Hangar, hangar.project.clone()),
-            AddonSource::Spigot(spigot) => (SourceKind::Spigot, spigot.resource.clone()),
+            AddonSource::Modrinth(modrinth) => (AddonKind::Modrinth, modrinth.id.clone()),
+            AddonSource::CurseForge(found) => (AddonKind::CurseForge, found.project.clone()),
+            AddonSource::Hangar(hangar) => (AddonKind::Hangar, hangar.project.clone()),
+            AddonSource::Spigot(spigot) => (AddonKind::Spigot, spigot.resource.clone()),
             _ => return None,
         },
         NextStep::Open(GitHubListing::Releases { repository }) => {
-            (SourceKind::GitHub, repository.to_string())
+            (AddonKind::GitHub, repository.to_string())
         }
         _ => return None,
     })
@@ -246,12 +246,12 @@ impl ProjectView {
         let looked_up = pack
             .looked_up
             .info(entry)
-            .filter(|_| source == SourceKind::Modrinth)
+            .filter(|_| source == AddonKind::Modrinth)
             .map(|info| info.project_id.clone());
 
         written.into_iter().chain(looked_up).any(|own| {
             names.iter().any(|name| match source {
-                SourceKind::Modrinth => own == *name,
+                AddonKind::Modrinth => own == *name,
                 _ => own.eq_ignore_ascii_case(name),
             })
         })
@@ -323,10 +323,10 @@ impl App {
     }
 
     pub(crate) fn open_page_of(&mut self, addon: &AddonSource) -> bool {
-        let Some(source) = SourceKind::of(addon.kind()).filter(|source| has_project_page(*source))
-        else {
+        let source = addon.kind();
+        if !KINDS_WITH_A_PROJECT_PAGE.contains(&source) {
             return false;
-        };
+        }
         let header = self.header_here();
         let loaders = header.loaders.clone();
         let kind = self.kind_being_added();
@@ -354,7 +354,7 @@ impl App {
 }
 
 fn page_request(
-    source: SourceKind,
+    source: AddonKind,
     project: String,
     kind: ProjectKind,
     loaders: Vec<String>,
@@ -401,7 +401,7 @@ impl PageBehaviour for ProjectView {
 
     fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
         let name = match self.opened_from {
-            Some(_) => self.request.source.name().to_owned(),
+            Some(_) => kind_label(self.request.source).to_owned(),
             None => self
                 .loaded()
                 .map_or(&self.title, |page| &page.title)

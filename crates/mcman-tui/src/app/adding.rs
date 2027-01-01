@@ -1,9 +1,12 @@
+use mcman_editing::addable::kinds_offered;
 use std::collections::HashMap;
 
 use mcman_edit::{entry_name, Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon};
-use mcman_editing::{additions::PlannedAddons, find::SearchResult, source_kind::SourceKind};
-use mcman_model::addons::{AddonKind, AddonSource};
-use mcman_model::project_kind::ProjectKind;
+use mcman_editing::{additions::PlannedAddons, find::SearchResult};
+use mcman_model::{
+    addons::{AddonKind, AddonSource},
+    project_kind::ProjectKind,
+};
 
 use crate::{
     app::{
@@ -45,7 +48,7 @@ impl App {
 
         AddChoices {
             kind: add.map_or(ProjectKind::Mod, |add| add.kind),
-            source: add.map_or(SourceKind::Modrinth, AddPage::source),
+            source: add.map_or(AddonKind::Modrinth, AddPage::source),
             destination: add.and_then(|add| add.destination.clone()),
             beside,
         }
@@ -259,7 +262,7 @@ impl App {
             add.destination = path;
             if is_searching {
                 add.kind = ProjectKind::in_folder(&inner_folder, &header.loaders);
-                add.offer(SourceKind::offered(&header, holds_only_downloads));
+                add.offer(kinds_offered(&header, holds_only_downloads));
             }
         }
         if is_searching {

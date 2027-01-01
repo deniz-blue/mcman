@@ -180,7 +180,7 @@ impl ConfirmPage {
             match row {
                 ConfirmRow::Into => {
                     let folder = self.add_choices.kind.install_folder(self.addon.kind());
-                    let source = self.add_choices.source.addon_kind();
+                    let source = self.add_choices.source;
                     let place = self.add_choices.place(pack, folder, source);
                     let lineage = place.holders(&pack.entries, folder);
                     let path = Line::from(path_text(ui, &lineage, folder));

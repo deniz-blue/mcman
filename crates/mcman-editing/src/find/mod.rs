@@ -1,10 +1,9 @@
-use mcman_model::addons::{github::RepositoryName, AddonSource};
+use mcman_model::addons::{github::RepositoryName, AddonKind, AddonSource};
 use std::path::PathBuf;
 
 use mcman_edit::{PackHeader, ReleaseFile};
 use miette::Result;
 
-use crate::source_kind::SourceKind;
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
@@ -23,7 +22,7 @@ const RESULTS: u32 = 20;
 pub struct FindRequest {
     pub header: PackHeader,
     pub kind: Option<ProjectKind>,
-    pub source: SourceKind,
+    pub source: AddonKind,
     pub text: String,
     pub root: PathBuf,
 }
@@ -93,17 +92,18 @@ pub async fn search(ctx: &AppContext, request: &FindRequest) -> Result<Vec<Searc
     let written = request.text.parse().ok();
 
     match request.source {
-        SourceKind::Modrinth => modrinth::find(ctx, request, written).await,
-        SourceKind::CurseForge => curseforge::find(ctx, request, written).await,
-        SourceKind::Hangar => hangar::find(ctx, request, written).await,
-        SourceKind::Spigot => spigot::find(ctx, request, written).await,
-        SourceKind::GitHub => github::find(ctx, request, written).await,
-        SourceKind::Maven => maven::find(ctx, request, written).await,
-        SourceKind::Url => Ok(local::url(request)),
-        SourceKind::File | SourceKind::Folder => local::browse(request),
-        SourceKind::PaperMc | SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge => {
+        AddonKind::Modrinth => modrinth::find(ctx, request, written).await,
+        AddonKind::CurseForge => curseforge::find(ctx, request, written).await,
+        AddonKind::Hangar => hangar::find(ctx, request, written).await,
+        AddonKind::Spigot => spigot::find(ctx, request, written).await,
+        AddonKind::GitHub => github::find(ctx, request, written).await,
+        AddonKind::Maven => maven::find(ctx, request, written).await,
+        AddonKind::Download => Ok(local::url(request)),
+        AddonKind::File | AddonKind::Folder => local::browse(request),
+        AddonKind::PaperMc | AddonKind::Fabric | AddonKind::NeoForge | AddonKind::Forge => {
             Ok(server::find(request))
         }
+        AddonKind::Jenkins | AddonKind::BuildTools | AddonKind::Git => Ok(Vec::new()),
     }
 }
 

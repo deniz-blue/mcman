@@ -1,10 +1,12 @@
+use mcman_editing::{
+    addable::{kind_label, kind_named_in, kinds_offered},
+    project_page::KINDS_WITH_A_PROJECT_PAGE,
+};
+use mcman_model::addons::AddonKind;
 use std::time::{Duration, Instant};
 
 use mcman_edit::Entry;
-use mcman_editing::{
-    find::{FindRequest, GitHubListing, NextStep},
-    source_kind::SourceKind,
-};
+use mcman_editing::find::{FindRequest, GitHubListing, NextStep};
 use mcman_model::{addons::github::RepositoryName, project_kind::ProjectKind};
 use tui_input::Input;
 
@@ -13,44 +15,36 @@ use crate::{
     worker::WorkerRequest,
 };
 
-fn pause_for(source: SourceKind) -> Duration {
+fn pause_for(source: AddonKind) -> Duration {
     Duration::from_millis(match source {
         // GitHub allows ten searches a minute without a token.
-        SourceKind::GitHub => 800,
-        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar | SourceKind::Spigot => {
-            300
-        }
-        SourceKind::Maven => 500,
-        SourceKind::Url
-        | SourceKind::File
-        | SourceKind::Folder
-        | SourceKind::PaperMc
-        | SourceKind::Fabric
-        | SourceKind::NeoForge
-        | SourceKind::Forge => 0,
+        AddonKind::GitHub => 800,
+        AddonKind::Modrinth | AddonKind::CurseForge | AddonKind::Hangar | AddonKind::Spigot => 300,
+        AddonKind::Maven => 500,
+        _ => 0,
     })
 }
 
-fn is_picked_from_a_list(source: SourceKind) -> bool {
+fn is_picked_from_a_list(source: AddonKind) -> bool {
     matches!(
         source,
-        SourceKind::PaperMc | SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge
+        AddonKind::PaperMc | AddonKind::Fabric | AddonKind::NeoForge | AddonKind::Forge
     )
 }
 
 impl App {
-    pub(crate) fn sources_offered(&self) -> Vec<SourceKind> {
+    pub(crate) fn sources_offered(&self) -> Vec<AddonKind> {
         if self.pack.is_browsing() {
-            SourceKind::with_project_pages().collect()
+            KINDS_WITH_A_PROJECT_PAGE.to_vec()
         } else {
-            SourceKind::offered(
+            kinds_offered(
                 &self.pack.header_of(self.tree.anchor(&self.pack)),
                 self.pack.document.manifest().is_none(),
             )
         }
     }
 
-    pub(crate) fn start_adding(&mut self, from: SourceKind) {
+    pub(crate) fn start_adding(&mut self, from: AddonKind) {
         let folder = self
             .tree
             .anchor(&self.pack)
@@ -111,8 +105,8 @@ impl App {
 
         let typed = add.input.value();
         let is_a_repository =
-            add.source() == SourceKind::GitHub && typed.trim().parse::<RepositoryName>().is_ok();
-        let named = SourceKind::named_in(typed, &root).filter(|_| !is_a_repository);
+            add.source() == AddonKind::GitHub && typed.trim().parse::<RepositoryName>().is_ok();
+        let named = kind_named_in(typed, &root).filter(|_| !is_a_repository);
 
         if let Some(wanted) = named {
             if let Some(position) = add.sources.iter().position(|source| *source == wanted) {
@@ -121,9 +115,9 @@ impl App {
             } else {
                 add.due = None;
                 let problem = if is_browsing {
-                    format!("there's nothing to browse at a {} link", wanted.name())
+                    format!("there's nothing to browse at a {} link", kind_label(wanted))
                 } else {
-                    format!("this pack cannot hold a {}", wanted.name())
+                    format!("this pack cannot hold a {}", kind_label(wanted))
                 };
                 add.results.problem = Some(problem);
                 return;

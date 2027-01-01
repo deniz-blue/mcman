@@ -132,7 +132,7 @@ impl App {
             return;
         };
         if has_rested && !shown.is_asked_for {
-            if (self.pack.looked_up.may_look_up_unasked)(shown.request.source.addon_kind()) {
+            if (self.pack.looked_up.may_look_up_unasked)(shown.request.source) {
                 self.jobs.ask_for_the_page(&mut shown);
             } else {
                 shown.waits_to_be_opened = true;

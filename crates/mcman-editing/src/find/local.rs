@@ -1,3 +1,4 @@
+use mcman_model::addons::AddonKind;
 use std::path::{Path, PathBuf};
 
 use mcman_edit::entry_name;
@@ -7,10 +8,7 @@ use mcman_model::addons::{
 };
 use miette::Result;
 
-use crate::{
-    find::{FindRequest, NextStep, SearchResult},
-    source_kind::SourceKind,
-};
+use crate::find::{FindRequest, NextStep, SearchResult};
 
 const PACK_FILES: [&str; 2] = ["mcman.kdl", "mcman.lock"];
 
@@ -43,7 +41,7 @@ pub fn browse(request: &FindRequest) -> Result<Vec<SearchResult>> {
     let folder = folder.strip_prefix("./").unwrap_or(folder);
     let directory = typed_path(&request.root, folder);
     let lowercase = wanted.to_lowercase();
-    let only_folders = request.source == SourceKind::Folder;
+    let only_folders = request.source == AddonKind::Folder;
     let mut names: Vec<(bool, String)> = paths_in(&directory)?
         .into_iter()
         .filter_map(|path| {

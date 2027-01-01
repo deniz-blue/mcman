@@ -1,3 +1,4 @@
+use mcman_editing::addable::addable_kind;
 use std::collections::HashSet;
 
 use kdl::KdlValue;
@@ -5,10 +6,11 @@ use mcman_edit::{
     kdl::blank_fields, AllowedValue, Edit, Entry, EntryField, EntryId, FieldKind, InsertionPoint,
     Item,
 };
-use mcman_editing::source_kind::SourceKind;
-use mcman_model::manifest::Line;
-use mcman_model::project_kind::ProjectKind;
-use mcman_model::{manifest::TargetType, platform::PlatformKind};
+use mcman_model::{
+    manifest::{Line, TargetType},
+    platform::PlatformKind,
+    project_kind::ProjectKind,
+};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent},
     layout::Rect,
@@ -189,20 +191,10 @@ fn variants_of(node: &str) -> Option<(String, Vec<AllowedValue>)> {
 
 fn logo_of_variant(node: &str, variant: &str) -> Option<Icon> {
     match node {
-        ADDON => source_named(variant).map(|source| addon_icon(source.addon_kind(), "", false)),
+        ADDON => addable_kind(variant).map(|source| addon_icon(source, "", false)),
         "platform" => Icon::of_platform_named(variant),
         _ => Icon::of_format_named(variant),
     }
-}
-
-fn type_name_of(source: SourceKind) -> &'static str {
-    source.addon_kind().type_name()
-}
-
-fn source_named(type_name: &str) -> Option<SourceKind> {
-    SourceKind::ALL
-        .into_iter()
-        .find(|source| type_name_of(*source) == type_name)
 }
 
 pub(crate) fn format_logo(entry: &Entry, field: &EntryField, choice: &str) -> Option<Icon> {
@@ -305,7 +297,7 @@ impl App {
         };
         let (container, place) = (menu.container.clone(), menu.place.clone());
         let chosen_source = choice.variant.filter(|_| choice.node == ADDON);
-        if let Some(source) = chosen_source.and_then(source_named) {
+        if let Some(source) = chosen_source.and_then(addable_kind) {
             return self.start_adding(source);
         }
         self.back();
@@ -338,7 +330,7 @@ impl App {
                 .sources_offered()
                 .into_iter()
                 .filter_map(|source| {
-                    let name = type_name_of(source);
+                    let name = source.type_name();
 
                     variants.iter().find(|variant| variant.name == name)
                 })
@@ -387,7 +379,7 @@ impl App {
             .any(|one| one.kind == TargetType::Client);
 
         match node {
-            ADDON => type_name_of(self.ui.settings.add_from),
+            ADDON => self.ui.settings.add_from.type_name(),
             "target" if serves_plugins || has_a_client => "server",
             "target" => "client",
             "platform" if header.minecraft().is_none() => PlatformKind::Minecraft.type_name(),

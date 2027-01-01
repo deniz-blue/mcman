@@ -1,6 +1,7 @@
+use mcman_editing::addable::{kind_label, ADDABLE_KINDS};
+use mcman_model::addons::AddonKind;
 use std::{io, path::Path};
 
-use mcman_editing::source_kind::SourceKind;
 use serde::{Deserialize, Serialize};
 
 use crate::icons::IconSet;
@@ -21,6 +22,23 @@ pub enum SortOrder {
     Name,
 }
 
+mod kdl_type_name {
+    use mcman_editing::addable::addable_kind;
+    use mcman_model::addons::AddonKind;
+    use serde::{de::Error, Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(kind: &AddonKind, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_str(kind.type_name())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<AddonKind, D::Error> {
+        let written = String::deserialize(from)?;
+
+        addable_kind(&written)
+            .ok_or_else(|| D::Error::custom(format!("cannot add from `{written}`")))
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct Settings {
@@ -28,7 +46,8 @@ pub struct Settings {
     pub icons: Option<IconSet>,
     pub versions: VersionStyle,
     pub sort: SortOrder,
-    pub add_from: SourceKind,
+    #[serde(with = "kdl_type_name")]
+    pub add_from: AddonKind,
     pub preview_before_saving: bool,
     pub mouse: bool,
     pub images: bool,
@@ -40,7 +59,7 @@ impl Default for Settings {
             icons: None,
             versions: VersionStyle::default(),
             sort: SortOrder::default(),
-            add_from: SourceKind::default(),
+            add_from: AddonKind::Modrinth,
             preview_before_saving: true,
             mouse: true,
             images: true,
@@ -114,7 +133,7 @@ impl Setting {
             Self::Icons => IconSet::ALL.map(IconSet::name).to_vec(),
             Self::Versions => vec!["numbers", "as written"],
             Self::Sort => vec!["file order", "name"],
-            Self::AddFrom => SourceKind::ALL.map(SourceKind::name).to_vec(),
+            Self::AddFrom => ADDABLE_KINDS.map(kind_label).to_vec(),
             Self::Saving | Self::Mouse | Self::Images => vec!["on", "off"],
         }
     }
@@ -124,7 +143,10 @@ impl Setting {
             Self::Icons => icons_in_use as usize,
             Self::Versions => settings.versions as usize,
             Self::Sort => settings.sort as usize,
-            Self::AddFrom => settings.add_from as usize,
+            Self::AddFrom => ADDABLE_KINDS
+                .iter()
+                .position(|kind| *kind == settings.add_from)
+                .unwrap_or_default(),
             Self::Saving => usize::from(!settings.preview_before_saving),
             Self::Mouse => usize::from(!settings.mouse),
             Self::Images => usize::from(!settings.images),
@@ -138,7 +160,7 @@ impl Setting {
                 settings.versions = [VersionStyle::Numbers, VersionStyle::AsWritten][choice];
             }
             Self::Sort => settings.sort = [SortOrder::File, SortOrder::Name][choice],
-            Self::AddFrom => settings.add_from = SourceKind::ALL[choice],
+            Self::AddFrom => settings.add_from = ADDABLE_KINDS[choice],
             Self::Saving => settings.preview_before_saving = choice == 0,
             Self::Mouse => settings.mouse = choice == 0,
             Self::Images => settings.images = choice == 0,

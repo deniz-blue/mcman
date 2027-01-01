@@ -1,12 +1,11 @@
 use mcman_model::addons::{
     fabric::FabricAddon, forge::ForgeAddon, install::InstallKind, neoforge::NeoForgeAddon,
-    papermc::PaperMcAddon, AddonSource,
+    papermc::PaperMcAddon, AddonKind, AddonSource,
 };
 
 use crate::{
     additions::title_of,
     find::{FindRequest, NextStep, SearchResult},
-    source_kind::SourceKind,
 };
 
 const PAPERMC_PROJECTS: [(&str, &str); 4] = [
@@ -41,7 +40,7 @@ pub fn find(request: &FindRequest) -> Vec<SearchResult> {
     let in_pack = |name: &str| request.header.loaders.iter().any(|loader| loader == name);
 
     match request.source {
-        SourceKind::Fabric => {
+        AddonKind::Fabric => {
             return server_and_client(
                 |install| {
                     AddonSource::Fabric(FabricAddon {
@@ -56,7 +55,7 @@ pub fn find(request: &FindRequest) -> Vec<SearchResult> {
                 ],
             );
         }
-        SourceKind::NeoForge => {
+        AddonKind::NeoForge => {
             return server_and_client(
                 |install| {
                     AddonSource::NeoForge(NeoForgeAddon {
@@ -67,7 +66,7 @@ pub fn find(request: &FindRequest) -> Vec<SearchResult> {
                 BY_INSTALLER,
             );
         }
-        SourceKind::Forge => {
+        AddonKind::Forge => {
             return server_and_client(
                 |install| {
                     AddonSource::Forge(ForgeAddon {

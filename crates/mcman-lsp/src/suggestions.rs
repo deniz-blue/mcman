@@ -2,9 +2,8 @@ use mcman_edit::{entry_name, PackHeader};
 use mcman_editing::{
     find::{self, open, FindRequest, GitHubListing, NextStep, SearchResult},
     platform_versions,
-    project_page::{self, PageRequest},
+    project_page::{self, PageRequest, KINDS_WITH_A_PROJECT_PAGE},
     releases::DatedRelease,
-    source_kind::SourceKind,
 };
 use mcman_kdl_lsp::{CompletionSite, Document, Suggestion, SuggestionKind};
 use mcman_model::{
@@ -60,10 +59,9 @@ async fn projects(
     surroundings: &Surroundings,
     kind: AddonKind,
 ) -> Vec<Suggestion> {
-    let Some(source) = SourceKind::with_project_pages().find(|source| source.addon_kind() == kind)
-    else {
+    if !KINDS_WITH_A_PROJECT_PAGE.contains(&kind) {
         return Vec::new();
-    };
+    }
     let header = PackHeader {
         platforms: surroundings.platforms.clone(),
         loaders: surroundings.platform_loaders(),
@@ -78,7 +76,7 @@ async fn projects(
     let request = FindRequest {
         header,
         kind: Some(surroundings.project_kind()),
-        source,
+        source: kind,
         text: place.typed.clone(),
         root,
     };
@@ -147,7 +145,7 @@ async fn spigot_versions(context: &AppContext, place: &CompletionSite) -> Vec<Su
         return Vec::new();
     };
     let request = PageRequest {
-        source: SourceKind::Spigot,
+        source: AddonKind::Spigot,
         project: resource.text.clone(),
         kind: ProjectKind::Plugin,
         loaders: Vec::new(),

@@ -1,3 +1,4 @@
+pub mod addable;
 pub mod additions;
 pub mod describe;
 pub mod disk;
@@ -15,4 +16,3 @@ pub mod project_page;
 pub mod releases;
 pub mod save;
 pub mod save_as;
-pub mod source_kind;

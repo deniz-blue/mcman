@@ -1,7 +1,5 @@
-use mcman_editing::{
-    find::{NextStep, SearchResult},
-    source_kind::SourceKind,
-};
+use mcman_editing::find::{NextStep, SearchResult};
+use mcman_model::addons::AddonKind;
 use ratatui::{
     layout::Rect,
     text::{Line, Span},
@@ -22,8 +20,8 @@ use crate::{
     },
 };
 
-pub(crate) fn source_icon(source: SourceKind) -> Icon {
-    addon_icon(source.addon_kind(), "", false)
+pub(crate) fn source_icon(source: AddonKind) -> Icon {
+    addon_icon(source, "", false)
 }
 
 pub(crate) fn opening_verb(found: &SearchResult) -> &'static str {

@@ -1,4 +1,4 @@
-use mcman_editing::source_kind::SourceKind;
+use mcman_editing::addable::{kind_label, ADDABLE_KINDS};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent},
     layout::Rect,
@@ -228,11 +228,11 @@ fn example(ui: &Ui, setting: Setting) -> String {
         (Setting::Sort, 0) => "sodium, create, iris".to_owned(),
         (Setting::Sort, _) => "create, iris, sodium".to_owned(),
         (Setting::AddFrom, choice) => {
-            let source = SourceKind::ALL[choice];
+            let source = ADDABLE_KINDS[choice];
             let source = if icons.has_pictures() {
-                icons.before(source_icon(source), source.name())
+                icons.before(source_icon(source), kind_label(source))
             } else {
-                source.name().to_owned()
+                kind_label(source).to_owned()
             };
 
             format!("a {then} {source}")

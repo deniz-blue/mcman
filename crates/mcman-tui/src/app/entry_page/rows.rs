@@ -1,5 +1,4 @@
 use mcman_edit::{Entry, EntryField, EntryId, FieldKind, Item, Listing};
-use mcman_editing::project_page::has_project_page;
 use mcman_model::addons::AddonKind;
 use mcman_model::manifest::Line;
 
@@ -266,5 +265,5 @@ impl PageParts {
 }
 
 pub(crate) fn version_is_picked_from_a_list(entry: &Entry) -> bool {
-    project_of(entry).is_some_and(|(source, _)| has_project_page(source))
+    project_of(entry).is_some()
 }

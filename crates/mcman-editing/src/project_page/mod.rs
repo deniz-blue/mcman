@@ -8,12 +8,13 @@ use mcman_edit::ReleaseFile;
 use mcman_model::project_kind::ProjectKind;
 use miette::{miette, Result};
 
-use crate::{describe::Support, releases::DatedRelease, source_kind::SourceKind};
+use crate::{addable::kind_label, describe::Support, releases::DatedRelease};
+use mcman_model::addons::AddonKind;
 use mcman_resolve::context::AppContext;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageRequest {
-    pub source: SourceKind,
+    pub source: AddonKind,
     pub project: String,
     pub kind: ProjectKind,
     pub loaders: Vec<String>,
@@ -89,22 +90,19 @@ pub enum Need {
 
 pub async fn load(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     match request.source {
-        SourceKind::Modrinth => modrinth::project_page(ctx, request).await,
-        SourceKind::CurseForge => curseforge::project_page(ctx, request).await,
-        SourceKind::Hangar => hangar::project_page(ctx, request).await,
-        SourceKind::Spigot => spigot::project_page(ctx, request).await,
-        SourceKind::GitHub => github::project_page(ctx, request).await,
-        source => Err(miette!("there is no page for {}", source.name())),
+        AddonKind::Modrinth => modrinth::project_page(ctx, request).await,
+        AddonKind::CurseForge => curseforge::project_page(ctx, request).await,
+        AddonKind::Hangar => hangar::project_page(ctx, request).await,
+        AddonKind::Spigot => spigot::project_page(ctx, request).await,
+        AddonKind::GitHub => github::project_page(ctx, request).await,
+        source => Err(miette!("there is no page for {}", kind_label(source))),
     }
 }
 
-pub fn has_project_page(source: SourceKind) -> bool {
-    matches!(
-        source,
-        SourceKind::Modrinth
-            | SourceKind::CurseForge
-            | SourceKind::Hangar
-            | SourceKind::Spigot
-            | SourceKind::GitHub
-    )
-}
+pub const KINDS_WITH_A_PROJECT_PAGE: [AddonKind; 5] = [
+    AddonKind::Modrinth,
+    AddonKind::CurseForge,
+    AddonKind::Hangar,
+    AddonKind::Spigot,
+    AddonKind::GitHub,
+];

@@ -1,4 +1,4 @@
-use mcman_editing::source_kind::SourceKind;
+use mcman_editing::addable::ADDABLE_KINDS;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent},
     layout::Rect,
@@ -59,7 +59,7 @@ impl SettingChoicePage {
             .map(|(index, name)| {
                 let name = match setting {
                     Setting::AddFrom if icons.has_pictures() => {
-                        icons.before(source_icon(SourceKind::ALL[index]), name)
+                        icons.before(source_icon(ADDABLE_KINDS[index]), name)
                     }
                     Setting::AddFrom
                     | Setting::Icons

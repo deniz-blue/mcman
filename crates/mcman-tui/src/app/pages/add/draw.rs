@@ -1,4 +1,5 @@
-use mcman_editing::source_kind::SourceKind;
+use mcman_editing::addable::kind_label;
+use mcman_model::addons::AddonKind;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::Style,
@@ -19,32 +20,32 @@ use crate::{
     },
 };
 
-fn placeholder(source: SourceKind) -> &'static str {
+fn placeholder(source: AddonKind) -> &'static str {
     match source {
-        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar | SourceKind::Spigot => {
+        AddonKind::Modrinth | AddonKind::CurseForge | AddonKind::Hangar | AddonKind::Spigot => {
             "a name, or paste a link"
         }
-        SourceKind::GitHub => "owner/repository, words, or a link",
-        SourceKind::Maven => "group:artifact, then a repository if not Maven Central",
-        SourceKind::Url => "paste a link to a file",
-        SourceKind::File | SourceKind::Folder => "a path from the pack's folder",
-        SourceKind::PaperMc => "server jar",
-        SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge => "server or client",
+        AddonKind::GitHub => "owner/repository, words, or a link",
+        AddonKind::Maven => "group:artifact, then a repository if not Maven Central",
+        AddonKind::Download => "paste a link to a file",
+        AddonKind::File | AddonKind::Folder => "a path from the pack's folder",
+        AddonKind::PaperMc => "server jar",
+        _ => "server or client",
     }
 }
 
-fn lists_popular_ones(source: SourceKind) -> bool {
+fn lists_popular_ones(source: AddonKind) -> bool {
     matches!(
         source,
-        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar | SourceKind::Spigot
+        AddonKind::Modrinth | AddonKind::CurseForge | AddonKind::Hangar | AddonKind::Spigot
     )
 }
 
-fn source_label(icons: IconSet, source: SourceKind, is_short: bool) -> String {
+fn source_label(icons: IconSet, source: AddonKind, is_short: bool) -> String {
     match (icons, is_short) {
-        (IconSet::Plain, _) => source.name().to_owned(),
+        (IconSet::Plain, _) => kind_label(source).to_owned(),
         (_, true) => icons.icon(source_icon(source)).trim_end().to_owned(),
-        (_, false) => icons.before(source_icon(source), source.name()),
+        (_, false) => icons.before(source_icon(source), kind_label(source)),
     }
 }
 

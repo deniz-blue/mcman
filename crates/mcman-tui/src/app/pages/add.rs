@@ -1,10 +1,8 @@
+use mcman_editing::addable::kind_label;
 use std::time::{Duration, Instant};
 
 use mcman_edit::{Entry, EntryId, InsertionPoint};
-use mcman_editing::{
-    project_page::{PageRequest as ProjectPageRequest, ProjectPage},
-    source_kind::SourceKind,
-};
+use mcman_editing::project_page::{PageRequest as ProjectPageRequest, ProjectPage};
 use mcman_model::{addons::AddonKind, project_kind::ProjectKind};
 use ratatui::{layout::Rect, Frame};
 use tui_input::Input;
@@ -40,7 +38,7 @@ pub enum AddFocus {
 
 pub struct AddPage {
     pub input: Input,
-    pub sources: Vec<SourceKind>,
+    pub sources: Vec<AddonKind>,
     pub source: usize,
     pub kind: ProjectKind,
     pub destination: Option<Vec<String>>,
@@ -54,7 +52,7 @@ pub struct AddPage {
 #[derive(Clone)]
 pub(crate) struct AddChoices {
     pub kind: ProjectKind,
-    pub source: SourceKind,
+    pub source: AddonKind,
     pub destination: Option<Vec<String>>,
     pub beside: Option<Vec<String>>,
 }
@@ -96,7 +94,7 @@ impl AddChoices {
     }
 
     pub(crate) fn folder_shown(&self, pack: &KnownPack) -> Option<EntryId> {
-        let source = self.source.addon_kind();
+        let source = self.source;
         let folder = self.kind.install_folder(source);
 
         holder_at(&pack.entries, &self.place(pack, folder, source), folder)
@@ -111,7 +109,7 @@ impl AddPage {
         })
     }
 
-    pub fn source(&self) -> SourceKind {
+    pub fn source(&self) -> AddonKind {
         self.sources[self.source]
     }
 
@@ -127,7 +125,7 @@ impl AddPage {
         self.results.searching = true;
     }
 
-    pub(crate) fn offer(&mut self, sources: Vec<SourceKind>) {
+    pub(crate) fn offer(&mut self, sources: Vec<AddonKind>) {
         let chosen = self.source();
         self.sources = sources;
         self.source = self
@@ -159,7 +157,7 @@ impl AddPage {
     }
 
     pub(crate) fn folder_shown(&self, pack: &KnownPack, tree: &TreePage) -> Option<EntryId> {
-        let source = self.source().addon_kind();
+        let source = self.source();
         let folder = self.kind.install_folder(source);
 
         holder_at(
@@ -200,9 +198,9 @@ impl PageBehaviour for AddPage {
             return;
         }
         let source = self.source();
-        let icon = addon_icon(source.addon_kind(), "", false);
+        let icon = addon_icon(source, "", false);
         app.add_destination_crumbs(crumbs);
-        crumbs.push(crumb(icon, source.name(), Go::Depth(depth)));
+        crumbs.push(crumb(icon, kind_label(source), Go::Depth(depth)));
     }
 
     fn text_input(&mut self) -> Option<&mut Input> {
