@@ -31,7 +31,7 @@ fn inside_margins(area: Rect) -> Rect {
     }
 }
 
-fn column(area: Rect) -> Rect {
+fn readable_part_of(area: Rect) -> Rect {
     let area = inside_margins(area);
 
     Rect {
@@ -53,7 +53,7 @@ fn runs_on(release: &PageRelease) -> String {
 }
 
 pub(crate) fn columns_of_the_body(frame_width: u16) -> u16 {
-    column(Rect::new(0, 0, frame_width, 1)).width
+    readable_part_of(Rect::new(0, 0, frame_width, 1)).width
 }
 
 fn status_of(app: &App, view: &ProjectView) -> Option<Line<'static>> {
@@ -93,7 +93,7 @@ pub fn draw_versions_alone(frame: &mut Frame, area: Rect, app: &mut App) {
     match status {
         Some(status) => {
             let status = Paragraph::new(status).wrap(Wrap { trim: true });
-            frame.render_widget(status, column(area));
+            frame.render_widget(status, readable_part_of(area));
         }
         None => versions::draw(frame, area, app, MARGIN),
     }
@@ -112,7 +112,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     if let Some(status) = status_of(app, view) {
         let status = Paragraph::new(status).wrap(Wrap { trim: true });
 
-        return frame.render_widget(status, column(area));
+        return frame.render_widget(status, readable_part_of(area));
     }
     if view.loaded().is_none() {
         return;
@@ -125,5 +125,5 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let strip = tabs::strip(app, view);
     let used = strip.rows(area.width);
     frame.render_stateful_widget(strip, area, &mut app.ui);
-    draw_tab(frame, column(below(area, used + 1)), app);
+    draw_tab(frame, readable_part_of(below(area, used + 1)), app);
 }
