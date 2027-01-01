@@ -31,8 +31,6 @@ use crate::{
     },
 };
 
-const PLAIN_SPINNER: [&str; 4] = ["-", "\\", "|", "/"];
-const MILLISECONDS_A_FRAME: u128 = 80;
 const SECOND_COLUMN: u16 = 26;
 const CHANGE_DETAILS: u16 = 30;
 const CHECKBOX: u16 = 3;
@@ -633,19 +631,6 @@ fn waiting() -> Part {
     }
 }
 
-fn spinner(app: &App) -> Spinner<'static> {
-    let since = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap_or_default();
-    let tick = (since.as_millis() / MILLISECONDS_A_FRAME) as usize;
-    let spinner = Spinner::new(tick).style(app.ui.colors.accent);
-
-    match app.ui.icons() {
-        IconSet::Plain => spinner.frames(&PLAIN_SPINNER),
-        _ => spinner,
-    }
-}
-
 fn button_places(buttons: &[PlayButton], width: u16) -> Vec<(u16, u16)> {
     let (mut x, mut y) = (0, 0);
 
@@ -761,7 +746,7 @@ fn draw_cells(frame: &mut Frame, app: &mut App, cells: Vec<Cell>, visible: Visib
                 frame.render_widget(wrapped_keeping_indent(text).scroll((skipped, 0)), at);
             }
             Drawn::Spinner => {
-                frame.render_widget(spinner(app), Rect { height: 1, ..at });
+                frame.render_widget(Spinner::now(&app.ui), Rect { height: 1, ..at });
             }
         }
         if let Some(target) = cell.target {
