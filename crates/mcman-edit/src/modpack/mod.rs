@@ -1,5 +1,6 @@
 use kdl::KdlValue;
 use mcman_io::relative_path::RelativePath;
+use mcman_model::addons::AddonSource;
 use mcman_types::Side;
 
 use crate::{files::FilesByPath, EditError};
@@ -108,8 +109,7 @@ pub(crate) fn file_name(name: &str) -> Result<&str, EditError> {
 }
 
 pub(crate) fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Result<(), EditError> {
-    let download = addon.download.as_ref();
-    let Some(listed) = download.and_then(|download| download.modrinth.as_ref()) else {
+    let Some(AddonSource::Modrinth(listed)) = &addon.identified else {
         return Ok(());
     };
     let sides: &[Side] = match addon.side {
@@ -119,7 +119,7 @@ pub(crate) fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Resul
     };
     let is_there = sides
         .iter()
-        .any(|side| Entry::modrinth_projects(entries, *side).contains(&listed.project_id));
+        .any(|side| Entry::modrinth_projects(entries, *side).contains(&listed.id));
 
     if is_there {
         Err(EditError::AlreadyExists(addon.title.clone()))

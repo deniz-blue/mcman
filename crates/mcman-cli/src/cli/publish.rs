@@ -9,7 +9,11 @@ use clap::{
 };
 use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{addons::channel::Channel, lockfile::lockfile_path, manifest::TargetMeta};
+use mcman_model::{
+    addons::{channel::Channel, AddonSource},
+    lockfile::lockfile_path,
+    manifest::TargetMeta,
+};
 use mcman_ops::{
     diff::revision::LockfileVersion,
     project::targets::{self, BuiltTarget},
@@ -23,8 +27,12 @@ use mcman_publish::{
     upload::{PasswordPrompt, RemoteServer, Upload},
 };
 use mcman_resolve::{
-    context::AppContext, package_cache::object_file::ObjectFile, project::Project,
-    reuse::LockfileReuse, selection::TargetSelection,
+    context::AppContext,
+    identified::{AddonDownload, IdentifiedFiles},
+    package_cache::object_file::ObjectFile,
+    project::Project,
+    reuse::LockfileReuse,
+    selection::TargetSelection,
 };
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
@@ -155,7 +163,9 @@ impl PublishArgs {
         }
         let built = self.built(ctx, project).await?;
         let version = built.meta.get("version").cloned().unwrap_or_default();
-        let changelog = self.changelog(&project.manifest_path, &built.meta).await?;
+        let changelog = self
+            .changelog(ctx, &project.manifest_path, &built.meta)
+            .await?;
         let channel = self.channel.unwrap_or_default();
         let pending =
             PendingRelease::prepare(ctx, page, built, channel, changelog.text.clone()).await?;
@@ -172,7 +182,12 @@ impl PublishArgs {
         print_stdout(&format!("{address}\n"))
     }
 
-    async fn changelog(&self, manifest: &Path, meta: &TargetMeta) -> Result<Changelog> {
+    async fn changelog(
+        &self,
+        ctx: &AppContext,
+        manifest: &Path,
+        meta: &TargetMeta,
+    ) -> Result<Changelog> {
         if let Some(file) = &self.changelog {
             let text = tokio::fs::read_to_string(file)
                 .await
@@ -198,9 +213,20 @@ impl PublishArgs {
             .read()
             .await?;
 
+        let can_ask_curseforge = ctx.curseforge().is_some();
+        let listed: Vec<AddonDownload> = [&before, &after]
+            .into_iter()
+            .flat_map(|lockfile| &lockfile.targets)
+            .flat_map(AddonDownload::all_in)
+            .filter(|listed| {
+                can_ask_curseforge || !matches!(listed.addon, AddonSource::CurseForge(_))
+            })
+            .collect();
+        let identified = IdentifiedFiles::find(ctx, &listed).await?;
+
         Ok(Changelog {
             heading: format!("Changelog since `{tag}`:"),
-            text: markdown_between(&before, &after, meta),
+            text: markdown_between(&before, &after, &identified, meta),
         })
     }
 }

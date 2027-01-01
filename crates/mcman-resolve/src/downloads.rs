@@ -1,11 +1,9 @@
 use crate::file_name::FileName;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{git::abbreviated_commit, AddonSource},
+    addons::{git::abbreviated_commit, modrinth::looks_like_version_id, AddonSource},
     package::{
-        source::{
-            curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin, PinnedInput,
-        },
+        source::{download::Download, PinnedInput},
         ResolvedPackage,
     },
 };
@@ -35,11 +33,7 @@ impl<'a> PackageDownloads<'a> {
             .iter()
             .flat_map(ResolvedPackage::downloads)
             .collect();
-        let main = downloads
-            .iter()
-            .find(|download| download.modrinth.is_some() || download.curseforge.is_some())
-            .or_else(|| downloads.first())
-            .copied();
+        let main = downloads.first().copied();
         let file_names = downloads
             .iter()
             .filter_map(|download| download.path.file_name())
@@ -58,14 +52,6 @@ impl<'a> PackageDownloads<'a> {
         }
     }
 
-    pub fn modrinth(&self) -> Option<&'a ModrinthOrigin> {
-        self.main.and_then(|download| download.modrinth.as_ref())
-    }
-
-    pub fn curseforge(&self) -> Option<&'a CurseForgeOrigin> {
-        self.main.and_then(|download| download.curseforge.as_ref())
-    }
-
     pub fn folder_under(&self, directory: &RelativePath) -> RelativePath {
         match self.main {
             Some(download) => directory.join(&download.path.parent().unwrap_or_default()),
@@ -75,7 +61,7 @@ impl<'a> PackageDownloads<'a> {
 
     pub fn version(&self, declared: Option<&AddonSource>) -> Option<String> {
         declared
-            .and_then(|declared| version_of_source(declared, self.main))
+            .and_then(version_of_source)
             .or_else(|| match &self.source_in_url {
                 Some(AddonSource::Modrinth(_)) | None => None,
                 Some(source) => source.version().map(str::to_owned),
@@ -93,14 +79,11 @@ fn commit_of(packages: &[ResolvedPackage]) -> Option<String> {
     })
 }
 
-fn version_of_source(source: &AddonSource, main: Option<&Download>) -> Option<String> {
+fn version_of_source(source: &AddonSource) -> Option<String> {
     let version = source.version()?;
 
     match source {
-        AddonSource::Modrinth(_) => main
-            .and_then(|download| download.modrinth.as_ref())
-            .is_none_or(|origin| origin.version_id != version)
-            .then(|| version.to_owned()),
+        AddonSource::Modrinth(_) => (!looks_like_version_id(version)).then(|| version.to_owned()),
         AddonSource::CurseForge(_) | AddonSource::Spigot(_) | AddonSource::Git(_) => None,
         AddonSource::PaperMc(addon) => Some(match &addon.version {
             Some(game) => format!("{game} build {version}"),

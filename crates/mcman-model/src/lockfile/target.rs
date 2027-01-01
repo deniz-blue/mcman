@@ -4,6 +4,7 @@ use mcman_kdl::{push_children, Errors, KdlMaybeRead, KdlNamedNode, KdlWrite, Rea
 use mcman_types::Side;
 
 use crate::{
+    addons::AddonSource,
     lockfile::{LockedAddon, LockedInclude, LockedPackage},
     manifest::{EntryNodeKind, TargetName, TARGET_NAME},
     package::{ResolvedPackage, ResolvedPackageHash},
@@ -16,6 +17,7 @@ pub struct PackageEntry<'a> {
     pub label: String,
     pub directory: &'a RelativePath,
     pub package: &'a ResolvedPackage,
+    pub addon: Option<&'a AddonSource>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -33,6 +35,7 @@ impl LockedTarget {
             package_entries(
                 EntryNodeKind::Use,
                 EntryNodeKind::Use.label(&addon.resolved),
+                Some(&addon.resolved),
                 &addon.directory,
                 &addon.packages,
             )
@@ -41,6 +44,7 @@ impl LockedTarget {
             package_entries(
                 EntryNodeKind::Include,
                 include.resolved.label(),
+                None,
                 &include.directory,
                 &include.packages,
             )
@@ -49,6 +53,7 @@ impl LockedTarget {
             package_entries(
                 EntryNodeKind::Package,
                 EntryNodeKind::Package.label(&declared.resolved.name),
+                None,
                 &declared.directory,
                 &declared.packages,
             )
@@ -99,6 +104,7 @@ impl KdlWrite for LockedTarget {
 fn package_entries<'a>(
     kind: EntryNodeKind,
     label: String,
+    addon: Option<&'a AddonSource>,
     directory: &'a RelativePath,
     packages: &'a [ResolvedPackage],
 ) -> impl Iterator<Item = PackageEntry<'a>> {
@@ -108,5 +114,6 @@ fn package_entries<'a>(
         label: label.clone(),
         directory,
         package,
+        addon: addon.or(package.source.as_ref()),
     })
 }

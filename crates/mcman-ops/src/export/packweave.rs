@@ -12,7 +12,11 @@ use miette::{bail, Result};
 use crate::export::{loaders::loader_versions, store_texts};
 use crate::project::targets::SelectedTarget;
 use mcman_check::target_file::TargetFile;
-use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
+use mcman_resolve::{
+    context::AppContext,
+    identified::{IdentifiedFile, IdentifiedFiles},
+    package_cache::object_file::ObjectFile,
+};
 
 pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
     match entry.package.plain_downloads() {
@@ -32,8 +36,13 @@ pub async fn export(
     files: &[TargetFile],
 ) -> Result<Vec<ObjectFile>> {
     let header = pack_header(target)?;
+    let listed: Vec<_> = files
+        .iter()
+        .filter_map(TargetFile::addon_download)
+        .collect();
     let mut export = PackweaveExport {
         ctx,
+        identified: IdentifiedFiles::find(ctx, &listed).await?,
         builder: PackweavePackBuilder::default(),
         files: Vec::new(),
     };
@@ -71,6 +80,7 @@ fn content_of(
     download: &Download,
     sha1: String,
     byte_count: Option<u64>,
+    identified: Option<&IdentifiedFile>,
 ) -> PackweaveContent {
     let file = PackweaveSource {
         filename: download.path.file_name().unwrap_or_default().to_owned(),
@@ -83,21 +93,18 @@ fn content_of(
         file_size: byte_count,
         ..PackweaveSource::default()
     };
-    let (name, provider, source) = match &download.modrinth {
-        Some(origin) => (
-            origin.project_title.clone(),
+    let (name, provider, source) = match identified {
+        Some(IdentifiedFile::Modrinth { project, version }) => (
+            project.title.clone(),
             PackweaveProvider::Modrinth,
             PackweaveSource {
-                id: Some(origin.project_id.clone()),
-                slug: origin
-                    .project_slug
-                    .clone()
-                    .unwrap_or_else(|| origin.project_id.clone()),
-                version_id: Some(origin.version_id.clone()),
+                id: Some(project.id.to_string()),
+                slug: project.slug.clone(),
+                version_id: Some(version.clone()),
                 ..file
             },
         ),
-        None => (
+        Some(IdentifiedFile::CurseForge { .. }) | None => (
             download.path.file_stem().unwrap_or_default().to_owned(),
             PackweaveProvider::Url,
             PackweaveSource {
@@ -112,6 +119,7 @@ fn content_of(
 
 struct PackweaveExport<'a> {
     ctx: &'a AppContext,
+    identified: IdentifiedFiles,
     builder: PackweavePackBuilder,
     files: Vec<ObjectFile>,
 }
@@ -136,8 +144,9 @@ impl PackweaveExport<'_> {
             )
         };
 
-        self.builder
-            .add_content(kind, &content_of(file.side, download, sha1, size))?;
+        let identified = self.identified.of(download);
+        let content = content_of(file.side, download, sha1, size, identified);
+        self.builder.add_content(kind, &content)?;
 
         Ok(())
     }

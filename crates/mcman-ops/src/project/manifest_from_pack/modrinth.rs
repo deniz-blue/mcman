@@ -12,6 +12,8 @@ use mcman_model::{
 };
 use miette::Result;
 
+use super::PackDownload;
+
 use mcman_resolve::{
     context::AppContext, modrinth_projects::fetch_projects, modrinth_versions::fetch_versions,
 };
@@ -25,12 +27,23 @@ pub(super) struct ModrinthFiles {
 impl ModrinthFiles {
     pub async fn fetch(
         ctx: &AppContext,
-        downloads: &[&Download],
+        downloads: &[&PackDownload<'_>],
         platforms: &[Platform],
     ) -> Result<Self> {
         let client = ctx.modrinth();
-        let mut versions_by_url = recorded_versions(&client, downloads).await?;
-        versions_by_url.extend(versions_of_contents(&client, downloads).await?);
+        let mut named = Vec::new();
+        let mut unnamed = Vec::new();
+        for listed in downloads {
+            if let Some(AddonSource::Modrinth(addon)) = &listed.package.source {
+                let version = addon.version.clone().map(ModrinthVersionId);
+                let url = listed.download.url.as_str();
+                named.extend(version.map(|version| (url, version)));
+            } else {
+                unnamed.push(listed.download);
+            }
+        }
+        let mut versions_by_url = recorded_versions(&client, &named).await?;
+        versions_by_url.extend(versions_of_contents(&client, &unnamed).await?);
 
         let mut project_ids: Vec<ModrinthProjectId> = versions_by_url
             .values()
@@ -99,25 +112,17 @@ impl ModrinthFiles {
 
 async fn recorded_versions(
     client: &ModrinthClient,
-    downloads: &[&Download],
+    recorded: &[(&str, ModrinthVersionId)],
 ) -> Result<HashMap<String, ModrinthVersion>> {
-    let recorded: Vec<(&str, ModrinthVersionId)> = downloads
-        .iter()
-        .filter_map(|download| {
-            let version = download.modrinth.as_ref()?.version_id.clone();
-
-            Some((download.url.as_str(), ModrinthVersionId(version)))
-        })
-        .collect();
     let ids: Vec<ModrinthVersionId> = recorded.iter().map(|(_, id)| id.clone()).collect();
     let versions = fetch_versions(client, &ids).await?;
 
     Ok(recorded
-        .into_iter()
+        .iter()
         .filter_map(|(url, id)| {
-            let version = versions.iter().find(|version| version.id == id)?;
+            let version = versions.iter().find(|version| version.id == *id)?;
 
-            Some((url.to_owned(), version.clone()))
+            Some(((*url).to_owned(), version.clone()))
         })
         .collect())
 }
@@ -126,11 +131,7 @@ async fn versions_of_contents(
     client: &ModrinthClient,
     downloads: &[&Download],
 ) -> Result<HashMap<String, ModrinthVersion>> {
-    let mut unasked: Vec<&Download> = downloads
-        .iter()
-        .copied()
-        .filter(|download| download.modrinth.is_none())
-        .collect();
+    let mut unasked = downloads.to_vec();
     let mut found = HashMap::new();
 
     for (checksum, algorithm) in [

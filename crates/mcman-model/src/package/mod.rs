@@ -1,8 +1,10 @@
 use kdl::{KdlDocument, KdlNode};
-use mcman_kdl::{push_child, reject_node, Errors, KdlNamedNode, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{
+    push_child, reject_node, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader,
+};
 
 use crate::{
-    addons::PackageMeta,
+    addons::{AddonSource, PackageMeta},
     package::{
         archive::Archive,
         artifact::PackageArtifact,
@@ -28,6 +30,7 @@ const PACKAGE_NODES: &[&str] = &[
     PinnedFile::NODE_NAME,
     Archive::NODE_NAME,
     TextInput::NODE_NAME,
+    AddonSource::NODE_NAME,
     PackageBuild::NODE_NAME,
     PackageArtifact::NODE_NAME,
 ];
@@ -37,6 +40,7 @@ pub struct ResolvedPackage {
     pub inputs: Vec<PinnedInput>,
     pub recipe: BuildRecipe,
     pub meta: PackageMeta,
+    pub source: Option<AddonSource>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -53,20 +57,20 @@ impl ResolvedPackage {
     pub fn id(&self) -> ResolvedPackageHash {
         let mut unmarked = Self {
             meta: PackageMeta::default(),
+            source: None,
             ..self.clone()
         };
         for input in &mut unmarked.inputs {
             match input {
-                PinnedInput::Download(download) => {
-                    download.modrinth = None;
-                    download.curseforge = None;
-                }
                 PinnedInput::Folder(folder) => {
                     for file in &mut folder.files {
                         file.url = None;
                     }
                 }
-                PinnedInput::Git(_) | PinnedInput::Archive(_) | PinnedInput::Text(_) => {}
+                PinnedInput::Download(_)
+                | PinnedInput::Git(_)
+                | PinnedInput::Archive(_)
+                | PinnedInput::Text(_) => {}
             }
         }
 
@@ -108,9 +112,16 @@ impl ResolvedPackage {
             }
 
             match child.name().value() {
-                Download::NODE_NAME => package
-                    .inputs
-                    .push(PinnedInput::Download(Download::read_node(child, errors))),
+                Download::NODE_NAME => {
+                    package
+                        .inputs
+                        .push(PinnedInput::Download(Download::read(&mut Reader::new(
+                            child, errors,
+                        ))))
+                }
+                AddonSource::NODE_NAME => {
+                    package.source = AddonSource::read_with(&mut Reader::new(child, errors));
+                }
                 Git::NODE_NAME => package
                     .inputs
                     .push(PinnedInput::Git(Git::read_node(child, errors))),
@@ -174,6 +185,9 @@ impl KdlRead for ResolvedPackage {
 impl KdlWrite for ResolvedPackage {
     fn write(&self, node: &mut KdlNode) {
         self.meta.write(node);
+        if let Some(source) = &self.source {
+            push_child(node, source.to_named_kdl());
+        }
         let mut follows_a_folder = false;
 
         for input in &self.inputs {

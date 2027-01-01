@@ -10,6 +10,7 @@ use mcman_ops::diff::{
     LockfileDiff, TargetedChange,
 };
 use mcman_resolve::git::run_git;
+use mcman_resolve::identified::IdentifiedFiles;
 use mcman_types::Side;
 use miette::{IntoDiagnostic, Result};
 
@@ -63,8 +64,13 @@ pub async fn previous_release(
     no_earlier_tag()
 }
 
-pub fn markdown_between(before: &Lockfile, after: &Lockfile, meta: &TargetMeta) -> String {
-    let diff = LockfileDiff::between(before, after);
+pub fn markdown_between(
+    before: &Lockfile,
+    after: &Lockfile,
+    identified: &IdentifiedFiles,
+    meta: &TargetMeta,
+) -> String {
+    let diff = LockfileDiff::between(before, after, identified);
     if diff.is_empty() {
         return "Nothing changed.\n".to_owned();
     }

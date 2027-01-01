@@ -5,12 +5,13 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{download::DownloadAddon, PackageMeta},
+    addons::{
+        curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource,
+        PackageMeta,
+    },
     package::{
         folder::{PinnedFile, PinnedFolder},
-        source::{
-            curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin, PinnedInput,
-        },
+        source::{download::Download, PinnedInput},
         ResolvedPackage,
     },
 };
@@ -87,12 +88,13 @@ impl PackweaveContents<'_> {
             .manifest()
             .folder_in_game(kind)?
             .join(&RelativePath::parse(&source.filename)?);
-        let download = self.download(&content, source, path).await?;
+        let download = self.download(source, path).await?;
 
         Ok(Some(
             IncludedDownload {
                 download,
                 side: content.runs_on(),
+                source: listed_source(&content, source),
             }
             .into(),
         ))
@@ -100,7 +102,6 @@ impl PackweaveContents<'_> {
 
     async fn download(
         &self,
-        content: &PackweaveContent,
         source: &PackweaveSource,
         path: RelativePath,
     ) -> Result<Download, ProviderError> {
@@ -112,59 +113,44 @@ impl PackweaveContents<'_> {
         .filter_map(|(algorithm, hash)| Some((algorithm, hash.clone()?)))
         .collect();
 
-        let download = if hashes.is_empty() {
+        if hashes.is_empty() {
             let unpinned = DownloadAddon {
                 url: source.download_url.clone(),
                 path,
                 checksums: None,
                 size: None,
             };
-            self.context.pin_download(&unpinned).await?
-        } else {
-            Download {
-                url: source.download_url.clone(),
-                path,
-                checksums: Checksums::try_from(hashes)?,
-                size: source.file_size,
-                modrinth: None,
-                curseforge: None,
-            }
-        };
+            return self.context.pin_download(&unpinned).await;
+        }
 
         Ok(Download {
-            modrinth: modrinth_origin(content, source),
-            curseforge: curseforge_origin(content, source),
-            ..download
+            url: source.download_url.clone(),
+            path,
+            checksums: Checksums::try_from(hashes)?,
+            size: source.file_size,
         })
     }
 }
 
-fn curseforge_origin(
-    content: &PackweaveContent,
-    source: &PackweaveSource,
-) -> Option<CurseForgeOrigin> {
-    if content.preferred != PackweaveProvider::Curseforge {
-        return None;
+fn listed_source(content: &PackweaveContent, source: &PackweaveSource) -> Option<AddonSource> {
+    let id = source.id.clone()?;
+    let version = source.version_id.clone()?;
+    let project = Some(source.slug.clone())
+        .filter(|slug| !slug.is_empty())
+        .unwrap_or(id);
+
+    match content.preferred {
+        PackweaveProvider::Modrinth => Some(AddonSource::Modrinth(ModrinthAddon::new(
+            project,
+            Some(version),
+        ))),
+        PackweaveProvider::Curseforge => Some(AddonSource::CurseForge(CurseForgeAddon {
+            project,
+            version: Some(version),
+            channel: None,
+        })),
+        PackweaveProvider::Url | PackweaveProvider::Local => None,
     }
-
-    Some(CurseForgeOrigin {
-        project_id: source.id.as_ref()?.parse().ok()?,
-        project_title: Some(content.name.clone()),
-        file_id: source.version_id.as_ref()?.parse().ok()?,
-    })
-}
-
-fn modrinth_origin(content: &PackweaveContent, source: &PackweaveSource) -> Option<ModrinthOrigin> {
-    if content.preferred != PackweaveProvider::Modrinth {
-        return None;
-    }
-
-    Some(ModrinthOrigin {
-        project_id: source.id.clone()?,
-        project_slug: Some(source.slug.clone()),
-        project_title: content.name.clone(),
-        version_id: source.version_id.clone()?,
-    })
 }
 
 fn copied_files(

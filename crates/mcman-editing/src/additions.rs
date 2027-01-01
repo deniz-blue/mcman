@@ -12,7 +12,7 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{channel::Channel, modrinth::ModrinthAddon, AddonSource},
-    package::source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
+    package::source::{download::Download, PinnedInput},
 };
 use mcman_output::TaskHandle;
 use mcman_types::Side;
@@ -24,6 +24,7 @@ use mcman_resolve::{
     addon::{spigot::find_resource, ResolveAddon, ResolveContext},
     context::AppContext,
     fetched_this_run::FetchedThisRun,
+    identified::{AddonDownload, IdentifiedFile, IdentifiedFiles},
     modrinth_projects::fetch_projects,
     package_cache::download::download_into_store,
 };
@@ -139,16 +140,30 @@ async fn resolved_once(
         .version_number
         .clone()
         .or_else(|| version_of(&resolved.resolved));
-    let origin = download.and_then(|download| download.curseforge.as_ref());
+    let identified = match download {
+        Some(download) => {
+            let listed = AddonDownload {
+                addon: &resolved.resolved,
+                download,
+            };
+
+            IdentifiedFiles::find(ctx, &[listed])
+                .await?
+                .of(download)
+                .cloned()
+        }
+        None => None,
+    };
     let title = match addon {
         AddonSource::Spigot(spigot) => {
             let found = find_resource(&ctx.spiget(), &spigot.resource).await;
 
             found.into_diagnostic()?.name
         }
-        _ => origin
-            .and_then(|origin| origin.project_title.clone())
-            .unwrap_or_else(|| title_of(addon)),
+        _ => match &identified {
+            Some(found @ IdentifiedFile::CurseForge { .. }) => found.title().to_owned(),
+            Some(IdentifiedFile::Modrinth { .. }) | None => title_of(addon),
+        },
     };
 
     Ok(NewAddon {
@@ -158,6 +173,7 @@ async fn resolved_once(
         folder: into,
         version,
         download: download.cloned(),
+        identified: identified.as_ref().map(IdentifiedFile::exact_addon),
     })
 }
 
@@ -330,13 +346,10 @@ fn new_addon(
             path: RelativePath::parse(&file.filename).ok()?,
             checksums,
             size: Some(file.size),
-            modrinth: Some(ModrinthOrigin {
-                project_id: project.id.to_string(),
-                project_slug: Some(project.slug.clone()),
-                project_title: project.title.clone(),
-                version_id: version.id.0.clone(),
-            }),
-            curseforge: None,
         }),
+        identified: Some(AddonSource::Modrinth(ModrinthAddon::new(
+            project.id.to_string(),
+            Some(version.id.0.clone()),
+        ))),
     })
 }

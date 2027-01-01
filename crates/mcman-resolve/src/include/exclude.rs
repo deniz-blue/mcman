@@ -1,9 +1,13 @@
 use std::collections::{BTreeSet, HashMap};
 
 use glob::Pattern;
-use mcman_api::modrinth::{ModrinthHashAlgorithm, ModrinthProjectId};
+use mcman_api::{
+    curseforge::CurseForgeMod,
+    modrinth::{ModrinthHashAlgorithm, ModrinthProject, ModrinthProjectId},
+};
 use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
 use mcman_model::{
+    addons::AddonSource,
     manifest::{Exclude, PackFormat},
     package::{source::PinnedInput, ResolvedPackage},
 };
@@ -11,15 +15,15 @@ use mcman_model::{
 use crate::{context::AppContext, error::ProviderError};
 
 enum Excluded {
-    Modrinth(String),
-    CurseForge(Vec<u64>),
+    Modrinth(Box<ModrinthProject>),
+    CurseForge(Vec<CurseForgeMod>),
     Files(Pattern),
 }
 
 struct FileOfThePack<'a> {
     path: &'a RelativePath,
     modrinth_project: Option<&'a str>,
-    curseforge_project: Option<u64>,
+    curseforge_project: Option<&'a str>,
 }
 
 impl Excluded {
@@ -35,7 +39,7 @@ impl Excluded {
                         name: project.clone(),
                     })?;
 
-                Self::Modrinth(found.id.to_string())
+                Self::Modrinth(Box::new(found))
             }
             Exclude::CurseForge(project) => {
                 let client = ctx
@@ -55,7 +59,7 @@ impl Excluded {
                     });
                 }
 
-                Self::CurseForge(found.into_iter().map(|found| found.id).collect())
+                Self::CurseForge(found)
             }
             Exclude::File(pattern) => Self::Files(Pattern::new(pattern).map_err(|source| {
                 ProviderError::InvalidPattern {
@@ -68,10 +72,14 @@ impl Excluded {
 
     fn matches(&self, file: &FileOfThePack<'_>) -> bool {
         match self {
-            Self::Modrinth(project) => file.modrinth_project == Some(project.as_str()),
-            Self::CurseForge(projects) => file
-                .curseforge_project
-                .is_some_and(|id| projects.contains(&id)),
+            Self::Modrinth(project) => file
+                .modrinth_project
+                .is_some_and(|named| named == project.id.as_str() || named == project.slug),
+            Self::CurseForge(projects) => file.curseforge_project.is_some_and(|named| {
+                projects
+                    .iter()
+                    .any(|project| named == project.slug || named.parse() == Ok(project.id))
+            }),
             Self::Files(pattern) => pattern.matches(&file.path.to_string()),
         }
     }
@@ -86,6 +94,7 @@ impl Exclusion {
     fn strip_excluded_from(
         &mut self,
         input: &mut PinnedInput,
+        source: Option<&AddonSource>,
         projects_by_hash: &HashMap<String, String>,
     ) -> bool {
         match input {
@@ -94,15 +103,21 @@ impl Exclusion {
                     .checksums
                     .get(ChecksumAlgorithm::Sha512)
                     .and_then(|hash| projects_by_hash.get(hash));
-                let listed = download.modrinth.as_ref().map(|origin| &origin.project_id);
+                let listed = if let Some(AddonSource::Modrinth(addon)) = source {
+                    Some(&addon.id)
+                } else {
+                    None
+                };
+                let curseforge = if let Some(AddonSource::CurseForge(addon)) = source {
+                    Some(addon.project.as_str())
+                } else {
+                    None
+                };
 
                 !self.note_exclusion_of(&FileOfThePack {
                     path: &download.path,
                     modrinth_project: listed.or(by_hash).map(String::as_str),
-                    curseforge_project: download
-                        .curseforge
-                        .as_ref()
-                        .map(|origin| origin.project_id),
+                    curseforge_project: curseforge,
                 })
             }
             PinnedInput::Folder(folder) => {
@@ -169,9 +184,11 @@ pub(super) async fn leave_out(
         });
         let lost_every_artifact = artifacts_before > 0 && package.recipe.artifacts.is_empty();
 
-        package
-            .inputs
-            .retain_mut(|input| exclusion.strip_excluded_from(input, &projects_by_hash));
+        package.inputs.retain_mut(|input| {
+            let source = package.source.as_ref();
+
+            exclusion.strip_excluded_from(input, source, &projects_by_hash)
+        });
 
         !lost_every_artifact && !package.inputs.is_empty()
     });

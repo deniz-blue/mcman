@@ -2,6 +2,7 @@ use mcman_model::{
     lockfile::{LockedTarget, Lockfile},
     platform::Platform,
 };
+use mcman_resolve::identified::IdentifiedFiles;
 
 pub mod addon;
 pub mod files;
@@ -30,7 +31,7 @@ pub struct LockfileDiff {
 }
 
 impl LockfileDiff {
-    pub fn between(before: &Lockfile, after: &Lockfile) -> Self {
+    pub fn between(before: &Lockfile, after: &Lockfile, identified: &IdentifiedFiles) -> Self {
         let targets_missing_from = |lockfile: &Lockfile, other: &Lockfile| -> Vec<String> {
             lockfile
                 .targets
@@ -51,9 +52,9 @@ impl LockfileDiff {
         Self {
             added_targets,
             removed_targets,
-            platforms: targeted_changes::<Platform>(before, after),
-            addons: targeted_changes::<addon::AddonState>(before, after),
-            files: targeted_changes::<OwnFile>(before, after),
+            platforms: targeted_changes::<Platform>(before, after, identified),
+            addons: targeted_changes::<addon::AddonState>(before, after, identified),
+            files: targeted_changes::<OwnFile>(before, after, identified),
         }
     }
 
@@ -69,7 +70,7 @@ impl LockfileDiff {
 trait Compared: Sized + Clone + PartialEq {
     type Change: Clone + PartialEq;
 
-    fn all_in(target: &LockedTarget) -> Vec<Self>;
+    fn all_in(target: &LockedTarget, identified: &IdentifiedFiles) -> Vec<Self>;
 
     fn changes(before: Vec<Self>, after: Vec<Self>) -> Vec<Self::Change>;
 
@@ -103,13 +104,13 @@ struct TargetItems<'a, I> {
 }
 
 impl<'a, I: Compared> TargetItems<'a, I> {
-    fn of(lockfile: &'a Lockfile) -> Vec<Self> {
+    fn of(lockfile: &'a Lockfile, identified: &IdentifiedFiles) -> Vec<Self> {
         lockfile
             .targets
             .iter()
             .map(|target| Self {
                 target,
-                items: I::all_in(target),
+                items: I::all_in(target, identified),
             })
             .collect()
     }
@@ -126,9 +127,10 @@ impl<'a, I: Compared> TargetItems<'a, I> {
 fn targeted_changes<I: Compared>(
     before: &Lockfile,
     after: &Lockfile,
+    identified: &IdentifiedFiles,
 ) -> Vec<TargetedChange<I::Change>> {
-    let before = TargetItems::<I>::of(before);
-    let after = TargetItems::<I>::of(after);
+    let before = TargetItems::<I>::of(before, identified);
+    let after = TargetItems::<I>::of(after, identified);
     let shared: Vec<(&TargetItems<I>, &TargetItems<I>)> = after
         .iter()
         .filter_map(|new| Some((TargetItems::named(&before, &new.target.name)?, new)))

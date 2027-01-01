@@ -25,6 +25,7 @@ pub mod error;
 pub mod fetched_this_run;
 pub mod file_name;
 pub mod git;
+pub mod identified;
 pub mod include;
 mod jobs;
 pub mod local_sources;

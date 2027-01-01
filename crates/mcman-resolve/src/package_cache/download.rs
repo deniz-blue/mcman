@@ -5,7 +5,10 @@ use mcman_io::{
     http::{DownloadBody, DownloadError},
     location::{Location, LocationError},
 };
-use mcman_model::package::{source::download::Download, ResolvedPackage, ResolvedPackageHash};
+use mcman_model::{
+    addons::modrinth::ModrinthAddon,
+    package::{source::download::Download, ResolvedPackage, ResolvedPackageHash},
+};
 use mcman_output::{Amount, Outcome, TaskHandle};
 use mcman_store::{ObjectKey, Store, StoreError, StoredObject};
 use miette::{Diagnostic, Result};
@@ -167,8 +170,8 @@ pub async fn record_stored_object(
         executable: false,
     };
     let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
-    if let (Some(origin), Some(sha512)) = (&download.modrinth, sha512) {
-        let version = (&origin.project_id, &origin.version_id);
+    if let (Some(file), Some(sha512)) = (ModrinthAddon::of_file_url(&download.url), sha512) {
+        let version = (&file.id, &file.version);
         store
             .packages()
             .write_record_of_file(sha512, &version)

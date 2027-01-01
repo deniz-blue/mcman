@@ -4,18 +4,16 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::OptionalInstall,
+    addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonSource, OptionalInstall},
     package::{
         folder::{PinnedFile, PinnedFolder},
-        source::{
-            curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin, PinnedInput,
-        },
+        source::{download::Download, PinnedInput},
         ResolvedPackage,
     },
 };
 use mcman_modpack::packwiz::{
     metafile_name, PackwizEntry, PackwizError, PackwizListedMetafile, PackwizMetafile,
-    PackwizOption, PackwizPackReader, UNSUP_TOML, UNSUP_VERSION,
+    PackwizMetafileUpdate, PackwizOption, PackwizPackReader, UNSUP_TOML, UNSUP_VERSION,
 };
 use mcman_output::{Outcome, TaskHandle};
 
@@ -172,6 +170,7 @@ async fn resolve_entry(
             let download = IncludedDownload {
                 download: to_download(&metafile, path)?,
                 side: metafile.side,
+                source: metafile.update.as_ref().and_then(listed_source),
             };
 
             IncludedFile::Download(listed_as(
@@ -210,24 +209,24 @@ fn listed_as(
     package
 }
 
-fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Download, PackwizError> {
-    let update = metafile.update.as_ref();
-    let modrinth = update
-        .and_then(|update| update.modrinth.as_ref())
-        .map(|listed| ModrinthOrigin {
-            project_id: listed.mod_id.clone(),
-            project_slug: None,
-            project_title: metafile.name.clone(),
-            version_id: listed.version.clone(),
-        });
-    let curseforge = update
-        .and_then(|update| update.curseforge.as_ref())
-        .map(|listed| CurseForgeOrigin {
-            project_id: listed.project_id,
-            project_title: None,
-            file_id: listed.file_id,
-        });
+fn listed_source(update: &PackwizMetafileUpdate) -> Option<AddonSource> {
+    let curseforge = update.curseforge.as_ref().map(|listed| {
+        AddonSource::CurseForge(CurseForgeAddon {
+            project: listed.project_id.to_string(),
+            version: Some(listed.file_id.to_string()),
+            channel: None,
+        })
+    });
 
+    curseforge.or_else(|| {
+        let listed = update.modrinth.as_ref()?;
+        let addon = ModrinthAddon::new(&listed.mod_id, Some(listed.version.clone()));
+
+        Some(AddonSource::Modrinth(addon))
+    })
+}
+
+fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Download, PackwizError> {
     Ok(Download {
         url: metafile.download.url.clone(),
         path: metafile.file_path(path),
@@ -235,7 +234,5 @@ fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Downlo
             .checksums()
             .map_err(PackwizError::invalid_checksums(path))?,
         size: None,
-        modrinth,
-        curseforge,
     })
 }

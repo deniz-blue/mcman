@@ -51,6 +51,7 @@ impl ResolveContext<'_> {
                 inputs,
                 recipe,
                 meta: package.meta.clone(),
+                source: package.source.clone(),
             });
         }
 

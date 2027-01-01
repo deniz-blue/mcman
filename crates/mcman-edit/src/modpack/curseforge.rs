@@ -88,8 +88,11 @@ impl CurseForgeDocument {
     fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
 
-        if let Some(listed) = &download.curseforge {
-            let (project, file) = (listed.project_id, listed.file_id);
+        if let Some(AddonSource::CurseForge(listed)) = &addon.identified {
+            let (Some(project), Some(file)) = (listed.project_number(), listed.file_number())
+            else {
+                return Err(EditError::Unsupported);
+            };
             if self.is_listed(project) {
                 return Err(EditError::AlreadyExists(addon.title.clone()));
             }

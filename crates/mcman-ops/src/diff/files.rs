@@ -5,6 +5,7 @@ use mcman_model::{
     lockfile::LockedTarget,
     package::{folder::PinnedFile, source::PinnedInput, ResolvedPackage},
 };
+use mcman_resolve::identified::IdentifiedFiles;
 
 use crate::diff::Compared;
 
@@ -32,7 +33,7 @@ pub(super) struct OwnFile {
 impl Compared for OwnFile {
     type Change = FileChange;
 
-    fn all_in(target: &LockedTarget) -> Vec<Self> {
+    fn all_in(target: &LockedTarget, _: &IdentifiedFiles) -> Vec<Self> {
         let added_by_hand = target
             .addons
             .iter()

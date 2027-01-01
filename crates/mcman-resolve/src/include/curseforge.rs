@@ -5,7 +5,10 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_model::package::source::{curseforge::CurseForgeOrigin, download::Download};
+use mcman_model::{
+    addons::{curseforge::CurseForgeAddon, AddonSource},
+    package::source::download::Download,
+};
 use mcman_modpack::packwiz::PackwizCurseForgeMetafile;
 
 use crate::{
@@ -69,14 +72,13 @@ fn download_of(
             path: metafile.file_path(&metafile_path),
             checksums,
             size: Some(file.file_length),
-            modrinth: None,
-            curseforge: Some(CurseForgeOrigin {
-                project_id: metafile.update.curseforge.project_id,
-                project_title: None,
-                file_id: metafile.update.curseforge.file_id,
-            }),
         },
         side: metafile.side,
+        source: Some(AddonSource::CurseForge(CurseForgeAddon {
+            project: metafile.update.curseforge.project_id.to_string(),
+            version: Some(metafile.update.curseforge.file_id.to_string()),
+            channel: None,
+        })),
     })
 }
 

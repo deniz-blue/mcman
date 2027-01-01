@@ -2,9 +2,9 @@ use std::collections::HashMap;
 
 use mcman_api::curseforge::{CurseForgeClass, CurseForgeFile, CurseForgeMod};
 use mcman_io::{location::Location, relative_path::RelativePath};
-use mcman_model::package::{
-    source::{curseforge::CurseForgeOrigin, download::Download},
-    ResolvedPackage,
+use mcman_model::{
+    addons::{curseforge::CurseForgeAddon, AddonSource},
+    package::{source::download::Download, ResolvedPackage},
 };
 use mcman_modpack::curseforge::{
     CurseForgeManifestFile, CurseForgeOverrideEntry, CurseForgeReader,
@@ -115,13 +115,12 @@ fn download_of(
             path: RelativePath::parse(&format!("{folder}/{}", file.file_name))?,
             checksums: sha1_of(file, name)?,
             size: Some(file.file_length),
-            modrinth: None,
-            curseforge: Some(CurseForgeOrigin {
-                project_id: listed.project_id,
-                project_title: Some(project.name.clone()),
-                file_id: listed.file_id,
-            }),
         },
         side: Side::Both,
+        source: Some(AddonSource::CurseForge(CurseForgeAddon {
+            project: project.slug.clone(),
+            version: Some(listed.file_id.to_string()),
+            channel: None,
+        })),
     })
 }

@@ -5,6 +5,7 @@ use mcman_editing::{additions::plan_addition, releases::release_taken};
 use mcman_kdl_lsp::{Document, QuickFix};
 use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
 use mcman_model::project_kind::ProjectKind;
+use mcman_model::satisfies::exact_version;
 use mcman_resolve::context::AppContext;
 
 use crate::entries::PackEntries;
@@ -78,7 +79,7 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
         Some(loader) => vec![loader.clone()],
         None => header.loaders.clone(),
     };
-    let locked = entry.modrinth_version_id();
+    let locked = exact_version(modrinth.version.as_deref());
     let request = locked.map_or_else(|| entry.version_request(), VersionRequest::Exact);
     let found = release_taken(context, &modrinth.id, loaders, header.minecraft(), request)
         .await

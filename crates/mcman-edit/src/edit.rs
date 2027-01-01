@@ -38,6 +38,7 @@ pub struct NewAddon {
     pub folder: &'static str,
     pub version: Option<String>,
     pub download: Option<Download>,
+    pub identified: Option<AddonSource>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

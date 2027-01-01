@@ -1,6 +1,6 @@
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
-    addons::{Addon, AddonSource, PackageMeta},
+    addons::{Addon, AddonSource},
     lockfile::PackageEntry,
     manifest::{
         EntryNodeKind, Group, Include, IncludedPack, Manifest, PackFormat, Target, TargetMeta,
@@ -24,6 +24,7 @@ use mcman_resolve::{
     addon::ResolveContext,
     context::AppContext,
     fetched_this_run::FetchedThisRun,
+    identified::{AddonDownload, IdentifiedFile, IdentifiedFiles},
     include::{read_pack_details, resolve_include},
     package_cache::{cache_package, object_file::ObjectFile},
 };
@@ -32,9 +33,14 @@ mod curseforge;
 mod meta;
 mod modrinth;
 
-use curseforge::CurseForgeFiles;
+use curseforge::curseforge_addon;
 use meta::declared_meta;
 use modrinth::ModrinthFiles;
+
+struct PackDownload<'a> {
+    download: &'a Download,
+    package: &'a ResolvedPackage,
+}
 
 pub struct ManifestFromPack {
     pub manifest: String,
@@ -90,12 +96,12 @@ impl ManifestFromPack {
     }
 }
 
-async fn sort_packages(
+async fn sort_packages<'a>(
     ctx: &AppContext,
     manifest: &Location,
-    packages: &[ResolvedPackage],
+    packages: &'a [ResolvedPackage],
     parent: &TaskHandle,
-) -> Result<(Vec<(Download, PackageMeta)>, Vec<LooseFile>)> {
+) -> Result<(Vec<PackDownload<'a>>, Vec<LooseFile>)> {
     let root = RelativePath::root();
     let mut downloads = Vec::new();
     let mut loose_files = Vec::new();
@@ -105,7 +111,7 @@ async fn sort_packages(
             downloads.extend(
                 files
                     .into_iter()
-                    .map(|download| (download.clone(), package.meta.clone())),
+                    .map(|download| PackDownload { download, package }),
             );
         } else {
             let entry = PackageEntry {
@@ -114,6 +120,7 @@ async fn sort_packages(
                 label: loose_files_folder(package.meta.side).to_owned(),
                 directory: &root,
                 package,
+                addon: None,
             };
             let files = cache_package(ctx, manifest, &entry, parent, None).await?;
             loose_files.extend(files.into_iter().map(|file| LooseFile {
@@ -128,28 +135,41 @@ async fn sort_packages(
 
 async fn placed_addons(
     ctx: &AppContext,
-    downloads: &[(Download, PackageMeta)],
+    downloads: &[PackDownload<'_>],
     platforms: &[Platform],
 ) -> Result<Vec<PlacedAddon>> {
-    let on_curseforge = CurseForgeFiles::fetch(ctx, downloads).await?;
-    let elsewhere: Vec<&Download> = downloads
+    let can_ask_curseforge = ctx.curseforge().is_some();
+    let listed: Vec<AddonDownload> = downloads
         .iter()
-        .map(|(download, _)| download)
-        .filter(|download| on_curseforge.source_of(download).is_none())
+        .filter_map(|listed| {
+            let addon = listed.package.source.as_ref()?;
+            let is_curseforge = matches!(addon, AddonSource::CurseForge(_));
+
+            (is_curseforge && can_ask_curseforge).then_some(AddonDownload {
+                addon,
+                download: listed.download,
+            })
+        })
+        .collect();
+    let identified = IdentifiedFiles::find(ctx, &listed).await?;
+    let on_curseforge = |download: &Download| identified.of(download).and_then(curseforge_addon);
+    let elsewhere: Vec<&PackDownload> = downloads
+        .iter()
+        .filter(|listed| on_curseforge(listed.download).is_none())
         .collect();
     let on_modrinth = ModrinthFiles::fetch(ctx, &elsewhere, platforms).await?;
 
     Ok(downloads
         .iter()
-        .map(|(download, pack)| {
-            let source = on_curseforge
-                .source_of(download)
-                .unwrap_or_else(|| on_modrinth.source_of(download));
+        .map(|listed| {
+            let download = listed.download;
+            let source = on_curseforge(download).unwrap_or_else(|| on_modrinth.source_of(download));
             let project_title = match &source {
-                AddonSource::CurseForge(_) => on_curseforge.title_of(download),
+                AddonSource::CurseForge(_) => identified.of(download).map(IdentifiedFile::title),
                 AddonSource::Modrinth(_) => on_modrinth.title_of(download),
                 _ => None,
             };
+            let pack = &listed.package.meta;
 
             PlacedAddon {
                 directory: download.path.parent().unwrap_or_default(),

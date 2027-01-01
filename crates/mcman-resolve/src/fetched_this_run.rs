@@ -58,8 +58,6 @@ impl FetchedThisRun {
                 path: request.path.clone(),
                 checksums: complete.clone(),
                 size: request.size,
-                modrinth: None,
-                curseforge: None,
             });
         }
 
@@ -82,8 +80,6 @@ impl FetchedThisRun {
             path: request.path.clone(),
             checksums: checksums.clone(),
             size: Some(object.size),
-            modrinth: None,
-            curseforge: None,
         };
         record_stored_object(&ctx.store, &download, object).await?;
 

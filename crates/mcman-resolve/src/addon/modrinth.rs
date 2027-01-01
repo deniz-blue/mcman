@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use async_trait::async_trait;
 use mcman_api::{
     modrinth::{
-        ModrinthClient, ModrinthFile, ModrinthProject, ModrinthProjectId, ModrinthVersion,
-        ModrinthVersionQuery, ModrinthVersionType,
+        ModrinthClient, ModrinthFile, ModrinthProjectId, ModrinthVersion, ModrinthVersionQuery,
+        ModrinthVersionType,
     },
     ApiError,
 };
@@ -20,7 +20,7 @@ use mcman_model::{
         AddonSource,
     },
     package::{
-        source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
+        source::{download::Download, PinnedInput},
         ResolvedPackage,
     },
     platform::Platform,
@@ -186,13 +186,8 @@ impl<'a> ModrinthLookup<'a> {
     }
 
     async fn resolved(&self, version: &ModrinthVersion) -> Result<ResolvedAddon, ProviderError> {
-        let files = select_files(version, &self.addon.files)?;
-        let project = self
-            .app
-            .modrinth_projects
-            .project(&self.client, &version.project_id)
-            .await?
-            .ok_or_else(|| no_such_project(version.project_id.to_string()))?;
+        let mut files = select_files(version, &self.addon.files)?;
+        files.sort_by_key(|file| !file.primary);
         let locked = match self.addon.version_request() {
             VersionRequest::Exact(requested) => requested.to_owned(),
             VersionRequest::Latest(_) => version.version_number.clone(),
@@ -202,7 +197,7 @@ impl<'a> ModrinthLookup<'a> {
             channel: None,
             ..self.addon.clone()
         });
-        let package = ResolvedPackage::of_inputs(downloads_of(&project, version, &files)?);
+        let package = ResolvedPackage::of_inputs(downloads_of(&files)?);
 
         Ok(Resolved {
             version_number: Some(version.version_number.clone()),
@@ -287,20 +282,10 @@ fn select_files<'a>(
         .collect()
 }
 
-fn downloads_of(
-    project: &ModrinthProject,
-    version: &ModrinthVersion,
-    files: &[&ModrinthFile],
-) -> Result<Vec<PinnedInput>, ProviderError> {
-    let main_file = files
-        .iter()
-        .position(|file| file.primary)
-        .unwrap_or_default();
-
+fn downloads_of(files: &[&ModrinthFile]) -> Result<Vec<PinnedInput>, ProviderError> {
     files
         .iter()
-        .enumerate()
-        .map(|(index, file)| {
+        .map(|file| {
             let checksums = Checksums::try_from(BTreeMap::from([
                 (ChecksumAlgorithm::Sha1, file.hashes.sha1.clone()),
                 (ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()),
@@ -311,18 +296,7 @@ fn downloads_of(
                 path: RelativePath::parse(&file.filename)?,
                 checksums,
                 size: Some(file.size),
-                modrinth: (index == main_file).then(|| origin_of(project, version)),
-                curseforge: None,
             }))
         })
         .collect()
-}
-
-fn origin_of(project: &ModrinthProject, version: &ModrinthVersion) -> ModrinthOrigin {
-    ModrinthOrigin {
-        project_id: project.id.to_string(),
-        project_slug: Some(project.slug.clone()),
-        project_title: project.title.clone(),
-        version_id: version.id.to_string(),
-    }
 }

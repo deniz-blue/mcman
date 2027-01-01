@@ -16,6 +16,7 @@ use crate::diff::{identity::AddonIdentity, Compared};
 use mcman_resolve::{
     downloads::PackageDownloads,
     file_name::{differing_parts, FileName},
+    identified::{IdentifiedFile, IdentifiedFiles},
     reuse::EntryName,
 };
 
@@ -135,38 +136,46 @@ impl AddonState {
         declared: Option<&AddonSource>,
         directory: &RelativePath,
         packages: &[ResolvedPackage],
+        identified: &IdentifiedFiles,
     ) -> Option<Self> {
         let package = packages.first()?;
         let downloads = PackageDownloads::of(packages);
-        let (identity, source) = identity_of(&downloads, declared);
+        let listed = declared.or(package.source.as_ref());
+        let found = downloads.main.and_then(|main| identified.of(main));
+        let (identity, source) = identity_of(&downloads, listed, declared);
         let title = package
             .meta
             .display_name
             .clone()
+            .or_else(|| found.map(|found| found.title().to_owned()))
             .or_else(|| title_of(&downloads, declared))
             .unwrap_or_default();
 
         Some(Self {
             version: downloads.version(declared),
-            page: page_of(&downloads, declared),
+            page: found
+                .map(IdentifiedFile::page)
+                .or_else(|| page_of(&downloads, declared)),
             source,
             folder: downloads.folder_under(directory),
             side: package.meta.side,
             identity,
-            aliases: aliases_of(&downloads, &title, declared),
+            aliases: aliases_of(&downloads, &title, found, declared),
             file_names: downloads.file_names,
             contents: contents_of(packages),
             title,
         })
     }
 
-    fn all_of_target(target: &LockedTarget) -> Vec<AddonState> {
+    fn all_of_target(target: &LockedTarget, identified: &IdentifiedFiles) -> Vec<AddonState> {
         let addons = target
             .addons
             .iter()
             .filter(|addon| addon.resolved.is_pinned_by_lockfile())
             .filter_map(|addon| {
-                Self::of_packages(Some(&addon.resolved), &addon.directory, &addon.packages)
+                let declared = Some(&addon.resolved);
+
+                Self::of_packages(declared, &addon.directory, &addon.packages, identified)
             });
 
         let included = target.includes.iter().flat_map(|include| {
@@ -180,7 +189,9 @@ impl AddonState {
                     let location = include.resolved.entry_name();
                     Some(Self::bundled_with(&location, &include.directory, package))
                 } else if package.downloads().next().is_some() {
-                    Self::of_packages(None, &include.directory, std::slice::from_ref(package))
+                    let alone = std::slice::from_ref(package);
+
+                    Self::of_packages(None, &include.directory, alone, identified)
                 } else {
                     None
                 }
@@ -188,7 +199,8 @@ impl AddonState {
         });
 
         let declared = target.packages.iter().filter_map(|declared| {
-            let state = Self::of_packages(None, &declared.directory, &declared.packages)?;
+            let packages = &declared.packages;
+            let state = Self::of_packages(None, &declared.directory, packages, identified)?;
             let name = declared.resolved.name.clone();
 
             Some(AddonState {
@@ -243,8 +255,8 @@ impl AddonState {
 impl Compared for AddonState {
     type Change = AddonChange;
 
-    fn all_in(target: &LockedTarget) -> Vec<Self> {
-        Self::all_of_target(target)
+    fn all_in(target: &LockedTarget, identified: &IdentifiedFiles) -> Vec<Self> {
+        Self::all_of_target(target, identified)
     }
 
     fn changes(before: Vec<Self>, after: Vec<Self>) -> Vec<AddonChange> {
@@ -298,22 +310,12 @@ impl Compared for AddonState {
 
 fn identity_of(
     downloads: &PackageDownloads<'_>,
+    listed: Option<&AddonSource>,
     declared: Option<&AddonSource>,
 ) -> (AddonIdentity, &'static str) {
     let file = downloads.project_in_name.as_deref().unwrap_or_default();
-    let on_modrinth = downloads
-        .modrinth()
-        .map(|origin| AddonSource::Modrinth(ModrinthAddon::new(origin.project_id.clone(), None)));
-    let from_the_lock = on_modrinth.or_else(|| {
-        downloads.curseforge().map(|origin| {
-            AddonSource::CurseForge(CurseForgeAddon {
-                project: origin.project_id.to_string(),
-                version: None,
-                channel: None,
-            })
-        })
-    });
-    let found = from_the_lock
+    let of_the_project = listed.and_then(|addon| project_of(addon, downloads));
+    let found = of_the_project
         .as_ref()
         .or(downloads.source_in_url.as_ref())
         .or(declared);
@@ -327,35 +329,48 @@ fn identity_of(
     }
 }
 
+fn project_of(addon: &AddonSource, downloads: &PackageDownloads<'_>) -> Option<AddonSource> {
+    if let AddonSource::Modrinth(declared) = addon {
+        let exact = ModrinthAddon::of_file_url(&downloads.main?.url);
+        let id = exact.map_or_else(|| declared.id.clone(), |exact| exact.id);
+
+        return Some(AddonSource::Modrinth(ModrinthAddon::new(id, None)));
+    }
+    let AddonSource::CurseForge(declared) = addon else {
+        return None;
+    };
+
+    Some(AddonSource::CurseForge(CurseForgeAddon {
+        project: declared.project.clone(),
+        version: None,
+        channel: None,
+    }))
+}
+
 fn title_of(downloads: &PackageDownloads<'_>, declared: Option<&AddonSource>) -> Option<String> {
-    downloads
-        .modrinth()
-        .map(|origin| origin.project_title.clone())
-        .or_else(|| {
-            downloads
-                .curseforge()
-                .and_then(|origin| origin.project_title.clone())
-        })
-        .or_else(|| match declared {
-            Some(AddonSource::GitHub(_) | AddonSource::Spigot(_)) => {
-                downloads.project_in_name.clone()
-            }
-            declared => declared.and_then(title_of_source),
-        })
-        .or_else(|| downloads.project_in_name.clone())
-        .or_else(|| declared.map(AddonSource::name))
+    match declared {
+        Some(AddonSource::GitHub(_) | AddonSource::Spigot(_)) => downloads.project_in_name.clone(),
+        declared => declared.and_then(title_of_source),
+    }
+    .or_else(|| downloads.project_in_name.clone())
+    .or_else(|| declared.map(AddonSource::name))
 }
 
 fn aliases_of(
     downloads: &PackageDownloads<'_>,
     title: &str,
+    found: Option<&IdentifiedFile>,
     declared: Option<&AddonSource>,
 ) -> Vec<String> {
+    let slug = if let Some(IdentifiedFile::Modrinth { project, .. }) = found {
+        Some(project.slug.clone())
+    } else {
+        None
+    };
+
     [
         Some(title.to_owned()),
-        downloads
-            .modrinth()
-            .and_then(|origin| origin.project_slug.clone()),
+        slug,
         downloads.project_in_name.clone(),
         declared.and_then(title_of_source),
     ]
@@ -409,16 +424,6 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
 }
 
 fn page_of(downloads: &PackageDownloads<'_>, declared: Option<&AddonSource>) -> Option<String> {
-    if let Some(origin) = downloads.modrinth() {
-        let project = origin.project_slug.as_ref().unwrap_or(&origin.project_id);
-        return Some(format!("https://modrinth.com/project/{project}"));
-    }
-    if let Some(origin) = downloads.curseforge() {
-        return Some(format!(
-            "https://www.curseforge.com/projects/{}",
-            origin.project_id
-        ));
-    }
     let page = match &downloads.source_in_url {
         Some(AddonSource::Hangar(_)) => HangarAddon::page_of_file(&downloads.main?.url),
         Some(source) => source.page(),

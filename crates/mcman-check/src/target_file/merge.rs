@@ -99,7 +99,7 @@ impl MergedFiles {
         self.writes_metafiles
             && !first.side.overlaps(second.side)
             && (first.metafile.is_some() || second.metafile.is_some())
-            && first.metafile_name() != second.metafile_name()
+            && first.metafile_name(None) != second.metafile_name(None)
     }
 
     fn sharing_path(&self, path: &RelativePath) -> impl Iterator<Item = usize> + '_ {

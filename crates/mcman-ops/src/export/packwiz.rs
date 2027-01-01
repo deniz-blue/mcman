@@ -3,9 +3,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    lockfile::PackageEntry,
-    manifest::PackFormat,
-    package::source::{curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin},
+    lockfile::PackageEntry, manifest::PackFormat, package::source::download::Download,
 };
 use mcman_modpack::{
     packwiz::{
@@ -23,7 +21,11 @@ use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use crate::export::{loaders::loader_versions, store_texts};
 use crate::project::targets::SelectedTarget;
 use mcman_check::target_file::TargetFile;
-use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
+use mcman_resolve::{
+    context::AppContext,
+    identified::{IdentifiedFile, IdentifiedFiles},
+    package_cache::object_file::ObjectFile,
+};
 
 pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
     entry.package.plain_downloads().is_none()
@@ -40,8 +42,13 @@ pub async fn export(
     target: SelectedTarget<'_, '_>,
     files: &[TargetFile],
 ) -> Result<PackwizFiles> {
+    let listed: Vec<_> = files
+        .iter()
+        .filter_map(TargetFile::addon_download)
+        .collect();
     let mut export = PackwizExport {
         ctx,
+        identified: IdentifiedFiles::find(ctx, &listed).await?,
         builder: PackwizPackBuilder::default(),
         files: Vec::new(),
         marks_loose_files: target.declared.target.kind.side() != Side::Both,
@@ -95,23 +102,46 @@ pub async fn export(
     })
 }
 
-fn as_modrinth_metafile(metafile: PackwizMetafile, origin: &ModrinthOrigin) -> PackwizMetafile {
-    PackwizMetafile {
-        name: origin.project_title.clone(),
-        update: Some(PackwizMetafileUpdate {
-            modrinth: Some(PackwizModrinthUpdate {
-                mod_id: origin.project_id.clone(),
-                version: origin.version_id.clone(),
-            }),
-            curseforge: None,
-        }),
-        ..metafile
+fn as_listed_metafile(
+    metafile: PackwizMetafile,
+    identified: Option<&IdentifiedFile>,
+    checksums: &Checksums,
+) -> PackwizListedMetafile {
+    match identified {
+        Some(IdentifiedFile::CurseForge { project, file }) => {
+            let update = PackwizCurseForgeUpdate {
+                project_id: project.id,
+                file_id: *file,
+            };
+
+            PackwizListedMetafile::OnCurseForge(as_curseforge_metafile(
+                metafile,
+                project.name.clone(),
+                update,
+                checksums,
+            ))
+        }
+        Some(IdentifiedFile::Modrinth { project, version }) => {
+            PackwizListedMetafile::ByUrl(PackwizMetafile {
+                name: project.title.clone(),
+                update: Some(PackwizMetafileUpdate {
+                    modrinth: Some(PackwizModrinthUpdate {
+                        mod_id: project.id.to_string(),
+                        version: version.clone(),
+                    }),
+                    curseforge: None,
+                }),
+                ..metafile
+            })
+        }
+        None => PackwizListedMetafile::ByUrl(metafile),
     }
 }
 
 fn as_curseforge_metafile(
     metafile: PackwizMetafile,
-    origin: &CurseForgeOrigin,
+    name: String,
+    update: PackwizCurseForgeUpdate,
     checksums: &Checksums,
 ) -> PackwizCurseForgeMetafile {
     let (hash_format, hash) = match checksums.get(ChecksumAlgorithm::Sha1) {
@@ -120,7 +150,7 @@ fn as_curseforge_metafile(
     };
 
     PackwizCurseForgeMetafile {
-        name: origin.project_title.clone().unwrap_or(metafile.name),
+        name,
         filename: metafile.filename,
         side: metafile.side,
         download: PackwizCurseForgeDownload {
@@ -128,12 +158,7 @@ fn as_curseforge_metafile(
             hash: hash.to_owned(),
             mode: PackwizDownloadMode::CurseForge,
         },
-        update: PackwizCurseForgeUpdates {
-            curseforge: PackwizCurseForgeUpdate {
-                file_id: origin.file_id,
-                project_id: origin.project_id,
-            },
-        },
+        update: PackwizCurseForgeUpdates { curseforge: update },
         option: metafile.option,
     }
 }
@@ -149,6 +174,7 @@ fn named(mut metafile: PackwizListedMetafile, name: String) -> PackwizListedMeta
 
 struct PackwizExport<'a> {
     ctx: &'a AppContext,
+    identified: IdentifiedFiles,
     builder: PackwizPackBuilder,
     files: Vec<ObjectFile>,
     marks_loose_files: bool,
@@ -166,24 +192,19 @@ impl PackwizExport<'_> {
             option,
             ..PackwizMetafile::new(&download.path, download.url.clone(), &download.checksums)
         };
-        let metafile = match (&download.curseforge, &download.modrinth) {
-            (Some(origin), _) => PackwizListedMetafile::OnCurseForge(as_curseforge_metafile(
-                metafile,
-                origin,
-                &download.checksums,
-            )),
-            (None, Some(origin)) => {
-                PackwizListedMetafile::ByUrl(as_modrinth_metafile(metafile, origin))
-            }
-            (None, None) => PackwizListedMetafile::ByUrl(metafile),
-        };
+        let identified = self.identified.of(download);
+        let metafile = as_listed_metafile(metafile, identified, &download.checksums);
         let metafile = match &file.display_name {
             Some(name) => named(metafile, name.clone()),
             None => metafile,
         };
         let preserve = file.overwrite == Some(false);
-        self.builder
-            .add_metafile(&file.path, Some(file.metafile_name()), &metafile, preserve)?;
+        self.builder.add_metafile(
+            &file.path,
+            Some(file.metafile_name(identified)),
+            &metafile,
+            preserve,
+        )?;
 
         Ok(())
     }

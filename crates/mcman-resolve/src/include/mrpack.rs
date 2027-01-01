@@ -58,6 +58,7 @@ fn read_pack(
             Ok(IncludedDownload {
                 download: to_download(file)?,
                 side: file.side(),
+                source: None,
             })
         })
         .collect::<Result<Vec<_>, MrpackError>>()?;
@@ -72,7 +73,5 @@ fn to_download(file: &MrpackFile) -> Result<Download, MrpackError> {
         path: file.path.clone(),
         checksums: file.hashes.clone(),
         size: Some(file.file_size),
-        modrinth: None,
-        curseforge: None,
     })
 }

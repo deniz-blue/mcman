@@ -62,10 +62,9 @@ impl LockedVersions {
         let agree = found.iter().all(|other| {
             at_the_locked_commit(other) == pinned && modrinth_download(other) == download
         });
-        let origin = download.and_then(|download| download.modrinth.as_ref());
         let is_pinned_to_it = exact_version(written.version()).is_none_or(|pin| {
             locked.resolved.version() == Some(pin)
-                || origin.is_some_and(|origin| origin.version_id == pin)
+                || download.and_then(version_id_of).as_deref() == Some(pin)
         });
 
         (agree && is_pinned_to_it).then_some(locked)
@@ -80,15 +79,13 @@ impl LockedVersions {
         };
         let written = entry.version.take();
         entry.version = written.or_else(|| version_of(&locked.resolved));
-        let download = modrinth_download(locked);
-        let origin = download.and_then(|download| download.modrinth.as_ref());
-        let (Some(download), Some(origin)) = (download, origin) else {
+        let Some(download) = modrinth_download(locked) else {
             addon.locked = Some(at_the_locked_commit(locked));
             return;
         };
         if let Listing::Addon(AddonSource::Modrinth(written)) = &addon.listing {
             addon.locked = Some(AddonSource::Modrinth(ModrinthAddon {
-                version: Some(origin.version_id.clone()),
+                version: version_id_of(download).or_else(|| version_of(&locked.resolved)),
                 ..written.clone()
             }));
             let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
@@ -130,10 +127,18 @@ fn inputs(locked: &LockedAddon) -> impl Iterator<Item = &PinnedInput> {
 }
 
 fn modrinth_download(locked: &LockedAddon) -> Option<&Download> {
+    if !matches!(locked.resolved, AddonSource::Modrinth(_)) {
+        return None;
+    }
+
     inputs(locked).find_map(|input| match input {
-        PinnedInput::Download(download) if download.modrinth.is_some() => Some(download),
+        PinnedInput::Download(download) => Some(download),
         _ => None,
     })
+}
+
+fn version_id_of(download: &Download) -> Option<String> {
+    ModrinthAddon::of_file_url(&download.url)?.version
 }
 
 fn at_the_locked_commit(locked: &LockedAddon) -> AddonSource {

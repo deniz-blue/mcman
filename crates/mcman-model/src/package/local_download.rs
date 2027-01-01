@@ -35,8 +35,6 @@ impl ResolvedPackage {
             path: output.clone(),
             checksums: file.checksums.clone(),
             size: None,
-            modrinth: None,
-            curseforge: None,
         })
     }
 }

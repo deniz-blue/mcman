@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    flat::FlatTarget, lockfile::LockedTarget, package::source::modrinth::ModrinthOrigin,
+    addons::{modrinth::ModrinthAddon, AddonSource},
+    flat::FlatTarget,
+    lockfile::LockedTarget,
     platform::Platform,
 };
 use mcman_store::StoredObject;
@@ -12,6 +14,7 @@ use crate::pull::{folder::addon_folder, identify::OnModrinth};
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{
     declared::{declared_entries, DeclaredEntry},
+    identified::AddonDownload,
     package_cache::CachedPackages,
 };
 
@@ -23,7 +26,7 @@ pub struct NextBuild<'a> {
 
 pub struct BuildFile {
     pub content: StoredObject,
-    pub modrinth: Option<ModrinthOrigin>,
+    pub modrinth_project: Option<String>,
     pub overwrite: Option<bool>,
     entry: Option<usize>,
 }
@@ -42,10 +45,7 @@ impl<'a> NextBuild<'a> {
                 let installed = BuildFile {
                     content,
                     entry: holder_of(&entries, &file),
-                    modrinth: file
-                        .contents
-                        .download()
-                        .and_then(|download| download.modrinth.clone()),
+                    modrinth_project: file.addon_download().and_then(modrinth_project),
                     overwrite: file.overwrite,
                 };
 
@@ -102,13 +102,18 @@ impl<'a> NextBuild<'a> {
         self.files
             .iter()
             .filter(|(installed, _)| addon_folder(installed) == addon_folder(path))
-            .find(|(_, file)| {
-                file.modrinth
-                    .as_ref()
-                    .is_some_and(|origin| origin.project_id == *project)
-            })
+            .find(|(_, file)| file.modrinth_project.as_ref() == Some(project))
             .map(|(installed, _)| installed)
     }
+}
+
+fn modrinth_project(file: AddonDownload<'_>) -> Option<String> {
+    let AddonSource::Modrinth(declared) = file.addon else {
+        return None;
+    };
+    let exact = ModrinthAddon::of_file_url(&file.download.url);
+
+    Some(exact.map_or_else(|| declared.id.clone(), |exact| exact.id))
 }
 
 fn holder_of(declared: &[DeclaredEntry<'_>], file: &TargetFile) -> Option<usize> {

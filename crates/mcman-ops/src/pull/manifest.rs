@@ -173,6 +173,7 @@ fn add(place: InsertionPoint, new: &NewUse) -> Edit {
             folder: "",
             version: None,
             download: None,
+            identified: None,
         }),
     }
 }

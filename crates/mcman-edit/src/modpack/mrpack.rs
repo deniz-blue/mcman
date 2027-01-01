@@ -134,12 +134,11 @@ impl MrpackDocument {
 
             Ok(())
         })?;
-        if let Some(listed) = &download.modrinth {
-            self.identify(
-                download.checksums.get(ChecksumAlgorithm::Sha512),
-                &listed.project_id,
-                &listed.version_id,
-            );
+        if let Some(AddonSource::Modrinth(listed)) = &addon.identified {
+            if let Some(version) = &listed.version {
+                let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
+                self.identify(sha512, &listed.id, version);
+            }
         }
 
         Ok(EntryId(path))

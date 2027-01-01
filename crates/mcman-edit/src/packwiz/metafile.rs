@@ -2,7 +2,10 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_model::package::source::{curseforge::CurseForgeOrigin, download::Download};
+use mcman_model::{
+    addons::{curseforge::CurseForgeAddon, AddonSource},
+    package::source::download::Download,
+};
 use mcman_modpack::packwiz::{
     PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
     PackwizCurseForgeUpdates, PackwizDownloadMode, PackwizHashFormat, PackwizMetafile,
@@ -46,19 +49,23 @@ pub fn written(addon: &NewAddon) -> Result<String, EditError> {
     let side = addon.side.unwrap_or_default();
     let (hash_format, hash) = download.checksums.strongest();
 
-    if let Some(listed) = &download.curseforge {
+    if let Some(AddonSource::CurseForge(listed)) = &addon.identified {
         return curseforge(name, filename, side, download, listed);
     }
-    let update = download
-        .modrinth
-        .as_ref()
-        .map(|listed| PackwizMetafileUpdate {
-            modrinth: Some(PackwizModrinthUpdate {
-                mod_id: listed.project_id.clone(),
-                version: listed.version_id.clone(),
-            }),
-            curseforge: None,
-        });
+    let update = if let Some(AddonSource::Modrinth(listed)) = &addon.identified {
+        listed
+            .version
+            .as_ref()
+            .map(|version| PackwizMetafileUpdate {
+                modrinth: Some(PackwizModrinthUpdate {
+                    mod_id: listed.id.clone(),
+                    version: version.clone(),
+                }),
+                curseforge: None,
+            })
+    } else {
+        None
+    };
     let metafile = PackwizMetafile {
         name,
         filename,
@@ -80,8 +87,11 @@ fn curseforge(
     filename: RelativePath,
     side: Side,
     download: &Download,
-    listed: &CurseForgeOrigin,
+    listed: &CurseForgeAddon,
 ) -> Result<String, EditError> {
+    let (Some(project_id), Some(file_id)) = (listed.project_number(), listed.file_number()) else {
+        return Err(EditError::Unsupported);
+    };
     let sha1 = download
         .checksums
         .get(ChecksumAlgorithm::Sha1)
@@ -97,8 +107,8 @@ fn curseforge(
         },
         update: PackwizCurseForgeUpdates {
             curseforge: PackwizCurseForgeUpdate {
-                file_id: listed.file_id,
-                project_id: listed.project_id,
+                file_id,
+                project_id,
             },
         },
         option: None,

@@ -34,6 +34,9 @@ impl<D> Locked<D> {
         let [package] = self.packages.as_slice() else {
             return None;
         };
+        if package.source.is_some() {
+            return None;
+        }
         let written = package.to_named_kdl();
         let has_children = written
             .children()

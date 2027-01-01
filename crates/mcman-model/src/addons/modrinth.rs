@@ -4,7 +4,7 @@ use url::Url;
 use crate::addons::{
     channel::{Channel, CHANNEL},
     version_request::VersionRequest,
-    AddonKind,
+    AddonKind, AddonSource,
 };
 use crate::satisfies::exact_version;
 use crate::value::ModelValue;
@@ -74,6 +74,15 @@ impl ModrinthAddon {
                 _ => None,
             },
         ))
+    }
+
+    pub fn of_file_url(url: &str) -> Option<Self> {
+        let AddonSource::Modrinth(addon) = url.parse().ok()? else {
+            return None;
+        };
+        let names_the_version = addon.version.as_deref().is_some_and(looks_like_version_id);
+
+        names_the_version.then_some(addon)
     }
 
     pub(super) fn on_cdn(path: &[&str]) -> Option<Self> {

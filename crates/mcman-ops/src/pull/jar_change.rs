@@ -295,11 +295,11 @@ impl IdentifiedJar {
         if !named.files.is_empty() {
             return None;
         }
-        let origin = installed?.modrinth.as_ref()?;
+        let project = installed?.modrinth_project.as_ref()?;
 
         self.on_modrinth
             .as_ref()
-            .filter(|found| origin.project_id == found.project.id.0)
+            .filter(|found| *project == found.project.id.0)
     }
 }
 

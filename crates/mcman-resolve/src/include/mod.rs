@@ -247,12 +247,14 @@ fn extracted(
             side,
             ..PackageMeta::default()
         },
+        source: None,
     })
 }
 
 struct IncludedDownload {
     download: Download,
     side: Side,
+    source: Option<AddonSource>,
 }
 
 impl From<IncludedDownload> for ResolvedPackage {
@@ -262,6 +264,7 @@ impl From<IncludedDownload> for ResolvedPackage {
                 side: included.side,
                 ..PackageMeta::default()
             },
+            source: included.source,
             ..Self::from(included.download)
         }
     }

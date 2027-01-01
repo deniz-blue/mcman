@@ -1,16 +1,16 @@
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{
-    lockfile::PackageEntry,
-    manifest::PackFormat,
-    package::source::{curseforge::CurseForgeOrigin, download::Download},
-};
-use mcman_modpack::curseforge::{CurseForgeHeader, CurseForgeWriter};
+use mcman_model::{addons::AddonSource, lockfile::PackageEntry, manifest::PackFormat};
+use mcman_modpack::curseforge::{CurseForgeHeader, CurseForgeManifestFile, CurseForgeWriter};
 use miette::{bail, Result};
 
 use crate::export::{loaders::loader_versions, store_archive};
 use crate::project::targets::SelectedTarget;
 use mcman_check::target_file::TargetFile;
-use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
+use mcman_resolve::{
+    context::AppContext,
+    identified::{AddonDownload, IdentifiedFile, IdentifiedFiles},
+    package_cache::object_file::ObjectFile,
+};
 
 // The folders CurseForge's launcher puts a listed file in, by the kind of project.
 const LAUNCHER_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -21,21 +21,27 @@ pub struct CurseForgeExport {
 }
 
 pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
-    match entry.package.plain_downloads() {
-        Some(downloads) => downloads
-            .into_iter()
-            .any(|download| listed_as(&entry.directory.join(&download.path), download).is_none()),
-        None => true,
-    }
+    let Some(downloads) = entry.package.plain_downloads() else {
+        return true;
+    };
+    let is_on_curseforge = matches!(entry.addon, Some(AddonSource::CurseForge(_)));
+
+    downloads.into_iter().any(|download| {
+        let installed_at = entry.directory.join(&download.path);
+
+        !is_on_curseforge || !is_in_a_launcher_folder(&installed_at)
+    })
 }
 
-fn listed_as(path: &RelativePath, download: &Download) -> Option<CurseForgeOrigin> {
-    let folder = path.parent()?.to_string();
+fn is_in_a_launcher_folder(path: &RelativePath) -> bool {
+    path.parent()
+        .is_some_and(|folder| LAUNCHER_FOLDERS.contains(&folder.to_string().as_str()))
+}
 
-    download
-        .curseforge
-        .clone()
-        .filter(|_| LAUNCHER_FOLDERS.contains(&folder.as_str()))
+fn listable(file: &TargetFile) -> Option<AddonDownload<'_>> {
+    file.addon_download().filter(|listed| {
+        matches!(listed.addon, AddonSource::CurseForge(_)) && is_in_a_launcher_folder(&file.path)
+    })
 }
 
 fn is_worth_reporting(file: &TargetFile) -> bool {
@@ -50,15 +56,18 @@ pub async fn export(
     let mut listed = Vec::new();
     let mut overrides = Vec::new();
     let mut not_on_curseforge = Vec::new();
+    let on_curseforge: Vec<_> = files.iter().filter_map(listable).collect();
+    let identified = IdentifiedFiles::find(ctx, &on_curseforge).await?;
 
     for file in files {
-        let origin = file
-            .contents
-            .download()
-            .and_then(|download| listed_as(&file.path, download));
+        let found = listable(file).and_then(|file| identified.of(file.download));
 
-        if let Some(origin) = origin {
-            listed.push(origin);
+        if let Some(IdentifiedFile::CurseForge { project, file }) = found {
+            listed.push(CurseForgeManifestFile {
+                project_id: project.id,
+                file_id: *file,
+                required: true,
+            });
         } else {
             if is_worth_reporting(file) {
                 not_on_curseforge.push(file.path.clone());
@@ -74,8 +83,8 @@ pub async fn export(
         for file in overrides {
             writer.add_override(file.into_override(objects)?)?;
         }
-        for origin in listed {
-            writer.add_project_file(origin.project_id, origin.file_id);
+        for file in listed {
+            writer.add_project_file(file.project_id, file.file_id);
         }
 
         Ok(writer.finish(header)?)

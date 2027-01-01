@@ -11,10 +11,7 @@ use mcman_model::{
         channel::Channel, curseforge::CurseForgeAddon, download::DownloadAddon,
         version_request::VersionRequest, AddonSource,
     },
-    package::{
-        source::{curseforge::CurseForgeOrigin, download::Download},
-        ResolvedPackage,
-    },
+    package::ResolvedPackage,
     platform::Platform,
     project_kind::ProjectKind,
 };
@@ -31,15 +28,7 @@ impl ResolveAddon for CurseForgeAddon {
         let lookup = CurseForgeLookup::new(context, self).await?;
         let file = lookup.file().await?;
         let request = lookup.download_of(&file)?;
-        let origin = CurseForgeOrigin {
-            project_id: lookup.project.id,
-            project_title: Some(lookup.project.name).filter(|name| !name.is_empty()),
-            file_id: file.id,
-        };
-        let download = Download {
-            curseforge: Some(origin),
-            ..context.pin_download(&request).await?
-        };
+        let download = context.pin_download(&request).await?;
         let resolved = AddonSource::CurseForge(Self {
             project: self.project.clone(),
             version: Some(file.id.to_string()),

@@ -48,4 +48,12 @@ impl CurseForgeAddon {
     pub fn version_request(&self) -> VersionRequest<'_> {
         VersionRequest::of(self.version.as_deref(), self.channel)
     }
+
+    pub fn project_number(&self) -> Option<u64> {
+        self.project.parse().ok()
+    }
+
+    pub fn file_number(&self) -> Option<u64> {
+        self.version.as_deref()?.parse().ok()
+    }
 }

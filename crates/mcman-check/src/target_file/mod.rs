@@ -1,6 +1,6 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::OptionalInstall,
+    addons::{AddonSource, OptionalInstall},
     lockfile::{LockedTarget, PackageEntry},
     manifest::{EntryNodeKind, TargetType},
     package::source::download::Download,
@@ -8,13 +8,17 @@ use mcman_model::{
 use mcman_types::Side;
 use miette::{miette, Result};
 
-use mcman_resolve::package_cache::{object_file::ObjectFile, CachedPackages};
+use mcman_resolve::{
+    identified::{AddonDownload, IdentifiedFile},
+    package_cache::{object_file::ObjectFile, CachedPackages},
+};
 
 pub mod merge;
 
 #[derive(Debug)]
 pub struct TargetFile {
     pub path: RelativePath,
+    pub addon: Option<AddonSource>,
     pub side: Side,
     pub overwrite: Option<bool>,
     pub display_name: Option<String>,
@@ -56,11 +60,17 @@ impl TargetFile {
         )?)
     }
 
-    pub fn metafile_name(&self) -> &str {
-        let slug = || {
-            let origin = self.contents.download()?.modrinth.as_ref()?;
-
-            origin.project_slug.as_deref()
+    pub fn metafile_name<'a>(&'a self, identified: Option<&'a IdentifiedFile>) -> &'a str {
+        let slug = || match identified {
+            Some(IdentifiedFile::Modrinth { project, .. }) => Some(project.slug.as_str()),
+            Some(IdentifiedFile::CurseForge { .. }) => None,
+            None => {
+                if let Some(AddonSource::Modrinth(addon)) = &self.addon {
+                    Some(addon.id.as_str())
+                } else {
+                    None
+                }
+            }
         };
 
         self.metafile
@@ -68,6 +78,13 @@ impl TargetFile {
             .or_else(slug)
             .or_else(|| self.path.file_stem())
             .unwrap_or_default()
+    }
+
+    pub fn addon_download(&self) -> Option<AddonDownload<'_>> {
+        Some(AddonDownload {
+            addon: self.addon.as_ref()?,
+            download: self.contents.download()?,
+        })
     }
 
     pub fn cached_at_path(&self) -> Result<ObjectFile> {
@@ -86,7 +103,8 @@ impl TargetFile {
     }
 
     fn of_package(entry: &PackageEntry<'_>, cached: &CachedPackages) -> Result<Vec<Self>> {
-        let placed = |path: &RelativePath, contents| Self {
+        let placed = |path: &RelativePath, contents, addon: Option<&AddonSource>| Self {
+            addon: addon.cloned(),
             path: entry.directory.join(path),
             side: entry.package.meta.side,
             overwrite: entry.package.meta.overwrite,
@@ -102,12 +120,15 @@ impl TargetFile {
         if let Some(downloads) = entry.package.plain_downloads() {
             return Ok(downloads
                 .into_iter()
-                .map(|download| {
+                .enumerate()
+                .map(|(index, download)| {
                     let contents = TargetFileContents::Download {
                         download: download.clone(),
                         cached: cached.find_file(entry, &download.path).cloned(),
                     };
-                    placed(&download.path, contents)
+                    let main_file = entry.addon.filter(|_| index == 0);
+
+                    placed(&download.path, contents, main_file)
                 })
                 .collect());
         }
@@ -120,7 +141,7 @@ impl TargetFile {
                     file: file.clone(),
                     download: entry.package.download_of_local_file(&file.path),
                 };
-                placed(&file.path, contents)
+                placed(&file.path, contents, None)
             })
             .collect())
     }
