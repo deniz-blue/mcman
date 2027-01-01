@@ -1,14 +1,17 @@
 use std::{future::Future, panic::resume_unwind};
 
-use mcman_editing::{additions::PlannedAddons, project_page, save::LockProblem};
+use mcman_editing::{
+    additions::PlannedAddons, picture::picture_bytes, project_page, save::LockProblem,
+};
 use mcman_model::addons::AddonSource;
 use mcman_resolve::context::AppContext;
+use ratatui_image::sliced::SlicedProtocol;
 use tokio::{sync::oneshot, task::spawn_blocking};
 
 use crate::{
     app::{pages::AddChoices, AfterSaving, App, ProjectView},
     file_preview::{FilePreview, PreviewedFile},
-    pictures::Pictures,
+    pictures::{Painter, PictureKey, Pictures},
     worker::{message, Reply, WorkerRequest},
 };
 
@@ -133,11 +136,23 @@ impl Jobs {
         let Some(painter) = pictures.painter().cloned() else {
             return;
         };
-        let asked = pictures.take_asked();
-        self.queued
-            .extend(asked.into_iter().map(|key| WorkerRequest::Picture {
-                key,
-                painter: painter.clone(),
-            }));
+        for key in pictures.take_asked() {
+            let (wanted, painter) = (key.clone(), painter.clone());
+            self.ask_then(
+                move |ctx| async move { paint(&ctx, wanted, painter).await.map(Box::new) },
+                move |app, painted| app.ui.pictures.arrived(key, painted),
+            );
+        }
     }
+}
+
+async fn paint(
+    ctx: &AppContext,
+    key: PictureKey,
+    painter: Painter,
+) -> Result<SlicedProtocol, String> {
+    let bytes = picture_bytes(ctx, &key.url).await.map_err(message)?;
+    let picture = spawn_blocking(move || painter.paint(&bytes, &key));
+
+    picture.await.map_err(|error| error.to_string())?
 }

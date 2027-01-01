@@ -6,7 +6,6 @@ use mcman_edit::{Entry, OnDisk, PackHeader};
 use mcman_editing::{
     describe::{self, listed_addons, Descriptions},
     lookup::{look_up, VersionsByEntry},
-    picture::picture_bytes,
 };
 use mcman_io::fs::{count_files_under, GIT_DIRECTORY};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
@@ -17,7 +16,6 @@ use mcman_resolve::{
     selection::TargetSelection,
 };
 use miette::Report;
-use ratatui_image::sliced::SlicedProtocol;
 use tokio::{
     runtime,
     sync::mpsc::UnboundedReceiver,
@@ -27,7 +25,6 @@ use tokio::{
 use crate::{
     app::App,
     folder_listing::{file_size, list_folder},
-    pictures::{Painter, PictureKey},
     play_jobs::{self, PlayCommand, PlayReply},
 };
 
@@ -43,10 +40,6 @@ pub enum WorkerRequest {
     IdentifyFiles(Vec<String>),
     DescribeRows(Vec<AddonSource>),
     DescribeOpened(Box<AddonSource>),
-    Picture {
-        key: PictureKey,
-        painter: Painter,
-    },
     Disk(DiskRead),
     Play(Box<PlayCommand>),
 }
@@ -96,7 +89,6 @@ pub enum Reply {
     LookedUp(Result<VersionsByEntry, String>),
     FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
     Described(Descriptions),
-    Picture(PictureKey, Result<Box<SlicedProtocol>, String>),
     Listed(PathBuf, Result<Vec<OnDisk>, String>),
     Counted(PathBuf, Result<usize, String>),
     Sized(PathBuf, Result<u64, String>),
@@ -198,10 +190,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
         WorkerRequest::DescribeOpened(addon) => {
             Reply::Described(describe::all(ctx, std::slice::from_ref(&*addon)).await)
         }
-        WorkerRequest::Picture { key, painter } => {
-            let painted = paint(ctx, &key, painter).await.map(Box::new);
-            Reply::Picture(key, painted)
-        }
         WorkerRequest::Disk(read) => read.answer().await,
         WorkerRequest::Play(command) => command.answer(ctx).await,
     }
@@ -237,16 +225,4 @@ pub(crate) async fn check_targets_of(
     let problem = report.broken.into_all_errors().err().map(message);
 
     Ok((summary, problem))
-}
-
-async fn paint(
-    ctx: &AppContext,
-    key: &PictureKey,
-    painter: Painter,
-) -> Result<SlicedProtocol, String> {
-    let bytes = picture_bytes(ctx, &key.url).await.map_err(message)?;
-    let key = key.clone();
-    let picture = spawn_blocking(move || painter.paint(&bytes, &key));
-
-    picture.await.map_err(|error| error.to_string())?
 }
