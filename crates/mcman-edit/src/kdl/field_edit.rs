@@ -124,7 +124,7 @@ impl ManifestDraft {
             .or_else(|| metas().next())
             .map(|(at, _)| nodes::id_of(&[at]));
         let place = if root.is_empty() {
-            InsertionPoint::End
+            InsertionPoint::InFolder("")
         } else {
             InsertionPoint::Before(nodes::id_of(&[0]))
         };

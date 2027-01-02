@@ -13,6 +13,7 @@ use mcman_types::Side;
 use serde_json::{json, Map, Value};
 
 use crate::{
+    addon_name,
     directories::in_directories,
     entry_name,
     files::{FilesByPath, PackFiles},
@@ -20,8 +21,8 @@ use crate::{
         check_project_is_new, file_entry, file_name, folder_at, in_pack, is_listed_at, is_override,
         is_same_path, joined, json, pack_fields, set_pack_field, PackField,
     },
-    Actions, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents, FileRewrite,
-    InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, Addition, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents,
+    FileRewrite, InsertionPoint, Item, Listing, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -87,13 +88,12 @@ fn details_of(
 fn content_type_at(
     place: &InsertionPoint,
     manifest: &PackweaveManifest,
-    addon_folder: &str,
     folder: &str,
 ) -> Result<PackweaveContentType, EditError> {
     PackweaveContentType::ALL
         .into_iter()
         .find(|kind| match place {
-            InsertionPoint::End => kind.folder_in_game() == addon_folder,
+            InsertionPoint::InFolder(_) => kind.folder_in_game() == folder,
             _ => manifest
                 .folder_in_game(*kind)
                 .is_ok_and(|of| of.to_string() == folder),
@@ -244,18 +244,20 @@ impl PackweaveDocument {
         }
     }
 
-    fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
-        let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
-        check_project_is_new(&self.entries(), addon)?;
+    fn add(&mut self, place: &InsertionPoint, addition: &Addition) -> Result<EntryId, EditError> {
+        let addon = &addition.addon;
+        let file = addition.file.as_ref().ok_or(EditError::Unsupported)?;
+        let download = file.download().ok_or(EditError::Unsupported)?;
+        check_project_is_new(&self.entries(), addon, file)?;
         let manifest = self.manifest().ok_or(EditError::Unsupported)?;
-        let folder = folder_at(&self.entries(), place, addon.folder())?;
-        let kind = content_type_at(place, &manifest, addon.folder(), &folder)?;
-        let identified = addon.identified.as_ref();
+        let folder = folder_at(&self.entries(), place)?;
+        let kind = content_type_at(place, &manifest, &folder)?;
+        let identified = file.addon.as_ref();
         let (provider, source) =
-            source_of_addition(&entry_name(&addon.source), download, identified)?;
+            source_of_addition(&entry_name(&addon.source), &download, identified)?;
         let content = PackweaveContent::added_by_author(
-            addon.title.clone(),
-            addon.side.unwrap_or(Side::Both),
+            addon_name(addon),
+            addon.meta.side.unwrap_or(Side::Both),
             provider,
             source,
         );
@@ -269,7 +271,8 @@ impl PackweaveDocument {
         }
         let mut written = serde_json::to_value(&content)
             .map_err(|error| EditError::Invalid(error.to_string()))?;
-        if let (Some(number), Some(AddonSource::Modrinth(_))) = (&addon.version, &addon.identified)
+        if let (Some(number), Some(AddonSource::Modrinth(_))) =
+            (&addition.version_number, identified)
         {
             written["sources"]["modrinth"]["versionNumber"] = json!(number);
         }
@@ -571,7 +574,7 @@ impl PackDocument for PackweaveDocument {
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError> {
         let before = self.files.current.clone();
         let applied = match edit {
-            Edit::Add { place, addon } => Some(self.add(place, addon)?),
+            Edit::Add { place, addition } => Some(self.add(place, addition)?),
             Edit::Remove { id } => {
                 self.remove(id)?;
                 None

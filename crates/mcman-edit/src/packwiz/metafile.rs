@@ -12,7 +12,8 @@ use mcman_types::Side;
 use toml_edit::{value, DocumentMut, Item, Value};
 
 use crate::{
-    line_endings::with_line_endings_of, packwiz::index::invalid, EditError, NewAddon, ReleaseFile,
+    addon_name, line_endings::with_line_endings_of, packwiz::index::invalid, Addition, EditError,
+    ReleaseFile,
 };
 
 const PRISM_VERSION_NUMBER: &str = "x-prismlauncher-version-number";
@@ -37,20 +38,19 @@ pub fn of_release(project: &str, title: &str, release: &ReleaseFile) -> Result<S
     toml::to_string_pretty(&metafile).map_err(invalid)
 }
 
-pub fn written(addon: &NewAddon) -> Result<String, EditError> {
-    let Some(download) = &addon.download else {
-        return Err(EditError::Unsupported);
-    };
-    let name = addon.title.clone();
+pub fn written(addition: &Addition) -> Result<String, EditError> {
+    let file = addition.file.as_ref().ok_or(EditError::Unsupported)?;
+    let download = file.download().ok_or(EditError::Unsupported)?;
+    let name = addon_name(&addition.addon);
     let filename = download.path.clone();
-    let side = addon.side.unwrap_or_default();
+    let side = addition.addon.meta.side.unwrap_or_default();
     let checksums = download.checksums.as_ref().ok_or(EditError::Unsupported)?;
     let (hash_format, hash) = checksums.strongest();
 
-    if let Some(AddonSource::CurseForge(listed)) = &addon.identified {
-        return curseforge(name, filename, side, download, listed);
+    if let Some(AddonSource::CurseForge(listed)) = &file.addon {
+        return curseforge(name, filename, side, &download, listed);
     }
-    let update = if let Some(AddonSource::Modrinth(listed)) = &addon.identified {
+    let update = if let Some(AddonSource::Modrinth(listed)) = &file.addon {
         listed
             .version
             .as_ref()

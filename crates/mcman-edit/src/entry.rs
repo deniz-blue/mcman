@@ -43,6 +43,12 @@ pub fn entry_name(source: &AddonSource) -> String {
     }
 }
 
+pub fn addon_name(addon: &Addon) -> String {
+    let written = addon.meta.name.clone();
+
+    written.unwrap_or_else(|| entry_name(&addon.source))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FieldKind {
     Text,

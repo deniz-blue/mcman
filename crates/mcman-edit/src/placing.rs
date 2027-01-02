@@ -7,14 +7,14 @@ impl InsertionPoint {
     pub fn for_new_addon(
         entries: &[Entry],
         anchor: Option<&Entry>,
-        folder: &str,
+        folder: &'static str,
         source: AddonKind,
     ) -> Self {
         match source {
             AddonKind::PaperMc | AddonKind::Fabric | AddonKind::NeoForge | AddonKind::Forge => {
-                Self::End
+                Self::InFolder(folder)
             }
-            AddonKind::File | AddonKind::Folder => Self::beside(anchor),
+            AddonKind::File | AddonKind::Folder => Self::beside(anchor, folder),
             AddonKind::Modrinth
             | AddonKind::CurseForge
             | AddonKind::Hangar
@@ -28,7 +28,7 @@ impl InsertionPoint {
         }
     }
 
-    pub fn holders<'a>(&self, entries: &'a [Entry], folder: &str) -> Vec<&'a Entry> {
+    pub fn holders<'a>(&self, entries: &'a [Entry]) -> Vec<&'a Entry> {
         match self {
             Self::Into(id) => Entry::lineage(entries, id).unwrap_or_default(),
             Self::Before(id) | Self::After(id) => {
@@ -37,8 +37,8 @@ impl InsertionPoint {
 
                 above
             }
-            Self::End if folder.is_empty() => Vec::new(),
-            Self::End => {
+            Self::InFolder("") => Vec::new(),
+            Self::InFolder(folder) => {
                 let directories = Entry::directories_installing_to(entries, folder);
                 let found = directories.iter().find(|entry| {
                     let side = Entry::effective_side(entries, &entry.id);
@@ -53,15 +53,15 @@ impl InsertionPoint {
         }
     }
 
-    fn beside(anchor: Option<&Entry>) -> Self {
+    fn beside(anchor: Option<&Entry>, folder: &'static str) -> Self {
         match anchor {
-            None => Self::End,
+            None => Self::InFolder(folder),
             Some(entry) if entry.is_a_directory_or_group() => Self::Into(entry.id.clone()),
             Some(entry) => Self::After(entry.id.clone()),
         }
     }
 
-    fn in_folder_near(entries: &[Entry], anchor: Option<&Entry>, folder: &str) -> Self {
+    fn in_folder_near(entries: &[Entry], anchor: Option<&Entry>, folder: &'static str) -> Self {
         let lineage = anchor
             .and_then(|entry| Entry::lineage(entries, &entry.id))
             .unwrap_or_default();
@@ -83,7 +83,7 @@ impl InsertionPoint {
             }
             None | Some(_) => match directory_nearby(&lineage, folder) {
                 Some(id) => Self::Into(id),
-                None => Self::End,
+                None => Self::InFolder(folder),
             },
         }
     }

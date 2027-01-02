@@ -1,7 +1,8 @@
 use mcman_edit::{
-    kdl::KdlPack, Edit, Entry, EntryId, InsertionPoint, NewAddon, PackDocument, ReleaseFile,
+    kdl::KdlPack, Addition, Edit, Entry, EntryId, InsertionPoint, PackDocument, ReleaseFile,
 };
 use mcman_io::relative_path::RelativePath;
+use mcman_model::addons::{Addon, AddonMeta};
 use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result, SourceSpan};
 
@@ -82,7 +83,7 @@ impl ManifestLayout {
     fn last_group_of(&self, target: &str) -> InsertionPoint {
         match self.groups_of(target).last() {
             Some(group) => InsertionPoint::Into(group.clone()),
-            None => InsertionPoint::End,
+            None => InsertionPoint::InFolder(""),
         }
     }
 
@@ -164,16 +165,20 @@ pub fn set_version(pack: &mut KdlPack, id: EntryId, release: &ReleaseFile) -> Re
 }
 
 fn add(place: InsertionPoint, new: &NewUse) -> Edit {
+    let meta = AddonMeta {
+        side: new.side,
+        ..AddonMeta::default()
+    };
+
     Edit::Add {
         place,
-        addon: Box::new(NewAddon {
-            title: mcman_edit::entry_name(&new.source),
-            source: new.source.clone(),
-            side: new.side,
-            kind: None,
-            version: None,
-            download: None,
-            identified: None,
+        addition: Box::new(Addition {
+            addon: Addon {
+                source: new.source.clone(),
+                meta,
+            },
+            file: None,
+            version_number: None,
         }),
     }
 }

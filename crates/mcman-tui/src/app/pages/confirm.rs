@@ -1,4 +1,4 @@
-use mcman_edit::entry_name;
+use mcman_edit::{addon_name, entry_name};
 use mcman_editing::{additions::PlannedAddons, find::SearchResult};
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
@@ -143,7 +143,10 @@ impl ConfirmPage {
     fn side_to_add(&self) -> Option<Side> {
         self.side.map_or_else(
             || match &self.plan {
-                Some(Ok(planned)) => planned.iter().flatten().find_map(|addon| addon.side),
+                Some(Ok(planned)) => planned
+                    .iter()
+                    .flatten()
+                    .find_map(|planned| planned.addition.addon.meta.side),
                 None | Some(Err(_)) => self.addon.kind().runs_only_on(),
             },
             |SideSetting(side)| side,
@@ -196,7 +199,7 @@ impl ConfirmPage {
                     let folder = self.add_choices.kind.install_folder(self.addon.kind());
                     let source = self.add_choices.source;
                     let place = self.add_choices.place(pack, folder, source);
-                    let lineage = place.holders(&pack.entries, folder);
+                    let lineage = place.holders(&pack.entries);
                     let path = Line::from(path_text(ui, &lineage, folder));
 
                     let row = LabelRow::new(index, labelled(ui, "into", ""));
@@ -299,13 +302,13 @@ fn push_planned(list: &mut ItemList, ui: &Ui, planned: &PlannedAddons) {
     let mut addons = planned.iter().flatten();
     let version = addons
         .next()
-        .and_then(|addon| addon.version.clone())
+        .and_then(|planned| planned.addition.version_number.clone())
         .map_or_else(|| Span::styled("latest", ui.colors.dim), Span::raw);
     list.push(field(ui, "version", version));
     let mut label = "with";
 
-    for addon in addons {
-        let name = icons.before(Icon::Box, &addon.title);
+    for planned in addons {
+        let name = icons.before(Icon::Box, &addon_name(&planned.addition.addon));
         list.push(field(ui, label, name));
         label = "";
     }

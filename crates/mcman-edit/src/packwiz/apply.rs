@@ -3,14 +3,14 @@ use crate::{
     files::FilesByPath,
     modpack::joined,
     packwiz::{index, metafile, PackwizFolderPack, METAFILE_SUFFIX},
-    Edit, EditError, EntryId, FileContents, InsertionPoint, NewAddon,
+    Addition, Edit, EditError, EntryId, FileContents, InsertionPoint,
 };
 use mcman_model::addons::AddonSource;
 
 pub fn apply(pack: &mut PackwizFolderPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
     let mut files = pack.files.current.clone();
     let id = match edit {
-        Edit::Add { place, addon } => Some(add(pack, &mut files, place, addon)?),
+        Edit::Add { place, addition } => Some(add(pack, &mut files, place, addition)?),
         Edit::Remove { id } => {
             take(&mut files, id)?;
             None
@@ -70,7 +70,7 @@ fn folder_of(place: &InsertionPoint) -> &str {
             let path = path.trim_end_matches('/');
             &path[..parent(path)]
         }
-        InsertionPoint::End => "",
+        InsertionPoint::InFolder(folder) => folder,
     }
 }
 
@@ -100,8 +100,9 @@ fn add(
     pack: &PackwizFolderPack,
     files: &mut FilesByPath,
     place: &InsertionPoint,
-    addon: &NewAddon,
+    addition: &Addition,
 ) -> Result<EntryId, EditError> {
+    let addon = &addition.addon;
     let separator = match &addon.source {
         AddonSource::GitHub(_) => Some('/'),
         AddonSource::Maven(_) => Some(':'),
@@ -116,14 +117,9 @@ fn add(
         return Err(EditError::Invalid(format!("`{name}` is not a file name")));
     }
     let name = format!("{stem}{METAFILE_SUFFIX}");
-    let contents = FileContents::Text(metafile::written(addon)?);
+    let contents = FileContents::Text(metafile::written(addition)?);
 
-    let place = match place {
-        InsertionPoint::End => InsertionPoint::Into(EntryId(addon.folder().to_owned())),
-        place => place.clone(),
-    };
-
-    put(pack, files, &place, &name, contents)
+    put(pack, files, place, &name, contents)
 }
 
 fn relocate(

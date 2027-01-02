@@ -1,11 +1,16 @@
 use kdl::KdlValue;
 use mcman_io::relative_path::RelativePath;
-use mcman_model::addons::AddonSource;
+use mcman_model::{
+    addons::{Addon, AddonSource},
+    lockfile::File,
+};
 use mcman_types::Side;
 use serde_json::Value;
 
-use crate::{files::FilesByPath, EditError};
-use crate::{Entry, EntryField, EntryId, FieldKind, InsertionPoint, Item, NewAddon};
+use crate::{
+    addon_name, files::FilesByPath, EditError, Entry, EntryField, EntryId, FieldKind,
+    InsertionPoint, Item,
+};
 
 mod curseforge;
 mod json;
@@ -109,11 +114,15 @@ pub(crate) fn file_name(name: &str) -> Result<&str, EditError> {
     }
 }
 
-pub(crate) fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Result<(), EditError> {
-    let Some(AddonSource::Modrinth(listed)) = &addon.identified else {
+pub(crate) fn check_project_is_new(
+    entries: &[Entry],
+    addon: &Addon,
+    file: &File,
+) -> Result<(), EditError> {
+    let Some(AddonSource::Modrinth(listed)) = &file.addon else {
         return Ok(());
     };
-    let sides: &[Side] = match addon.side {
+    let sides: &[Side] = match addon.meta.side {
         Some(Side::Client) => &[Side::Client],
         Some(Side::Server) => &[Side::Server],
         Some(Side::Both) | None => &[Side::Client, Side::Server],
@@ -123,7 +132,7 @@ pub(crate) fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Resul
         .any(|side| Entry::modrinth_projects(entries, *side).contains(&listed.id));
 
     if is_there {
-        Err(EditError::AlreadyExists(addon.title.clone()))
+        Err(EditError::AlreadyExists(addon_name(addon)))
     } else {
         Ok(())
     }
@@ -148,11 +157,7 @@ fn inside_the_pack(path: &str) -> Result<(), EditError> {
         .map_err(|error| EditError::Invalid(error.to_string()))
 }
 
-pub(crate) fn folder_at(
-    entries: &[Entry],
-    place: &InsertionPoint,
-    unplaced: &str,
-) -> Result<String, EditError> {
+pub(crate) fn folder_at(entries: &[Entry], place: &InsertionPoint) -> Result<String, EditError> {
     Ok(match place {
         InsertionPoint::Into(id) if id.0.is_empty() || *id == EntryId::of_the_pack() => {
             String::new()
@@ -162,7 +167,7 @@ pub(crate) fn folder_at(
             .ok_or(EditError::NoSuchEntry)?
             .folder
             .clone(),
-        InsertionPoint::End => unplaced.to_owned(),
+        InsertionPoint::InFolder(folder) => (*folder).to_owned(),
     })
 }
 

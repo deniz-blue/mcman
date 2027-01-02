@@ -10,14 +10,15 @@ use mcman_types::Side;
 use serde_json::{json, Map, Value};
 
 use crate::{
+    addon_name,
     directories::in_directories,
     files::{FilesByPath, PackFiles},
     modpack::{
         check_project_is_new, file_entry, file_name, folder_at, in_pack, inside_the_pack,
         is_listed_at, is_override, joined, json, pack_fields, set_pack_field, PackField,
     },
-    Actions, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileRewrite, InsertionPoint,
-    Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, Addition, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileRewrite,
+    InsertionPoint, Item, Listing, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -101,22 +102,26 @@ impl MrpackDocument {
         })
     }
 
-    fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
-        let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
-        check_project_is_new(&self.entries(), addon)?;
+    fn add(&mut self, place: &InsertionPoint, addition: &Addition) -> Result<EntryId, EditError> {
+        let addon = &addition.addon;
+        let file = addition.file.as_ref().ok_or(EditError::Unsupported)?;
+        let download = file.download().ok_or(EditError::Unsupported)?;
+        check_project_is_new(&self.entries(), addon, file)?;
+        let identified = &file.addon;
         let written = download.path.to_string();
         let name = file_name(&written)?;
-        let folder = folder_at(&self.entries(), place, addon.folder())?;
+        let folder = folder_at(&self.entries(), place)?;
         let path = joined(&folder, name);
         self.check_free(&path)?;
         let hashes = hashes(
             download.checksum(ChecksumAlgorithm::Sha1),
             download.checksum(ChecksumAlgorithm::Sha512),
-            &addon.title,
+            &addon_name(addon),
         )?;
-        let size = download.size.ok_or_else(|| no_size(&addon.title))?;
+        let size = download.size.ok_or_else(|| no_size(&addon_name(addon)))?;
         let states_env = self.listed().iter().any(|file| file.env.is_some());
         let env = addon
+            .meta
             .side
             .and_then(MrpackEnv::limited_to)
             .or(states_env.then(|| env_for(Side::Both, None)));
@@ -134,7 +139,7 @@ impl MrpackDocument {
 
             Ok(())
         })?;
-        if let Some(AddonSource::Modrinth(listed)) = &addon.identified {
+        if let Some(AddonSource::Modrinth(listed)) = identified {
             if let Some(version) = &listed.version {
                 let sha512 = download.checksum(ChecksumAlgorithm::Sha512);
                 self.identify(sha512, &listed.id, version);
@@ -161,7 +166,7 @@ impl MrpackDocument {
 
     fn relocate(&mut self, id: &EntryId, place: &InsertionPoint) -> Result<EntryId, EditError> {
         let file = self.listed_file(id).ok_or(EditError::Unsupported)?;
-        let folder = folder_at(&self.entries(), place, "")?;
+        let folder = folder_at(&self.entries(), place)?;
         let path = joined(&folder, file.path.file_name().unwrap_or_default());
         if path == id.0 {
             return Ok(id.clone());
@@ -414,7 +419,7 @@ impl PackDocument for MrpackDocument {
 
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError> {
         Ok(match edit {
-            Edit::Add { place, addon } => Some(self.add(place, addon)?),
+            Edit::Add { place, addition } => Some(self.add(place, addition)?),
             Edit::Remove { id } => {
                 self.remove(id)?;
                 None

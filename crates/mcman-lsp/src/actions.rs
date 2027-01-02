@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use mcman_edit::{Edit, Entry, EntryId, InsertionPoint, PackDocument};
+use mcman_edit::{addon_name, Edit, Entry, EntryId, InsertionPoint, PackDocument};
 use mcman_editing::{additions::plan_addition, providers::modrinth::release_taken};
 use mcman_kdl_lsp::{Document, QuickFix};
 use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
@@ -125,7 +125,7 @@ async fn add_needed(
         .id
         .0
         .rsplit_once('/')
-        .map_or(InsertionPoint::End, |(parent, _)| {
+        .map_or(InsertionPoint::InFolder(""), |(parent, _)| {
             InsertionPoint::Into(EntryId(parent.to_owned()))
         });
     let wanted = AddonSource::Modrinth(ModrinthAddon::new(
@@ -138,24 +138,31 @@ async fn add_needed(
         .ok()?
         .into_iter()
         .flatten()
-        .filter(|addon| addon.source.name() != found.project.slug)
+        .filter(|planned| planned.addition.addon.source.name() != found.project.slug)
         .collect();
 
     if needed.is_empty() {
         return None;
     }
-    let titles: Vec<&str> = needed.iter().map(|addon| addon.title.as_str()).collect();
+    let titles: Vec<String> = needed
+        .iter()
+        .map(|planned| addon_name(&planned.addition.addon))
+        .collect();
     let title = format!("Add what {} needs: {}", entry.name, titles.join(", "));
     let edits = needed
         .into_iter()
         .rev()
-        .map(|addon| Edit::Add {
-            place: if addon.folder() == kind.folder() {
-                place.clone()
-            } else {
-                InsertionPoint::End
-            },
-            addon: Box::new(addon),
+        .map(|planned| {
+            let folder = planned.install_folder();
+
+            Edit::Add {
+                place: if folder == kind.folder() {
+                    place.clone()
+                } else {
+                    InsertionPoint::InFolder(folder)
+                },
+                addition: Box::new(planned.addition),
+            }
         })
         .collect();
 

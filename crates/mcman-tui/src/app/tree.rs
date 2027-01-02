@@ -118,7 +118,7 @@ impl TreePage {
         pack: &'a KnownPack,
     ) -> (&'a Entry, InsertionPoint) {
         match self.anchor_for_placing(pack) {
-            None => (&pack.top, InsertionPoint::End),
+            None => (&pack.top, InsertionPoint::InFolder("")),
             Some(entry)
                 if entry.holds_entries() && !matches!(entry.item, Item::Line(Line::Include(_))) =>
             {
@@ -135,7 +135,7 @@ impl TreePage {
 
     fn place_for(&self, pack: &KnownPack, held: &str) -> InsertionPoint {
         match self.anchor_for_placing(pack) {
-            None => InsertionPoint::End,
+            None => InsertionPoint::InFolder(""),
             Some(entry) => {
                 if pack.document.takes(entry).contains(&held) {
                     InsertionPoint::Into(entry.id.clone())

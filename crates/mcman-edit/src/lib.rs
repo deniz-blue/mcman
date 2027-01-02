@@ -13,10 +13,10 @@ mod placing;
 mod replay;
 
 pub use document::{FileRewrite, PackDocument, PackHeader};
-pub use edit::{Edit, EditError, InsertionPoint, NewAddon, ReleaseFile};
+pub use edit::{Addition, Edit, EditError, InsertionPoint, ReleaseFile};
 pub use entry::{
-    entry_name, Actions, AddonItem, Entry, EntryField, EntryId, FieldKind, Item, ListedIn, Listing,
-    OnDisk,
+    addon_name, entry_name, Actions, AddonItem, Entry, EntryField, EntryId, FieldKind, Item,
+    ListedIn, Listing, OnDisk,
 };
 pub use files::FileContents;
 pub use mcman_kdl::AllowedValue;

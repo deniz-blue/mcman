@@ -57,10 +57,14 @@ pub(crate) struct AddChoices {
     pub beside: Option<Vec<String>>,
 }
 
-fn chosen_place(entries: &[Entry], destination: Option<&[String]>) -> Option<InsertionPoint> {
+fn chosen_place(
+    entries: &[Entry],
+    destination: Option<&[String]>,
+    folder: &'static str,
+) -> Option<InsertionPoint> {
     let wanted = destination?;
     if wanted.is_empty() {
-        return Some(InsertionPoint::End);
+        return Some(InsertionPoint::InFolder(folder));
     }
     let mut paths = Vec::new();
     name_paths(entries, &[], Entry::holds_entries, &mut paths);
@@ -71,9 +75,9 @@ fn chosen_place(entries: &[Entry], destination: Option<&[String]>) -> Option<Ins
         .map(|(id, _)| InsertionPoint::Into(id))
 }
 
-fn holder_at(entries: &[Entry], place: &InsertionPoint, folder: &str) -> Option<EntryId> {
+fn holder_at(entries: &[Entry], place: &InsertionPoint) -> Option<EntryId> {
     place
-        .holders(entries, folder)
+        .holders(entries)
         .last()
         .map(|holder| holder.id.clone())
 }
@@ -82,18 +86,18 @@ impl AddChoices {
     pub(crate) fn take_the_kind_of(&mut self, planned: &PlannedAddons) {
         let primary = planned.iter().flatten().next();
 
-        if let Some(kind) = primary.and_then(|addon| addon.kind) {
-            self.kind = kind;
+        if let Some(primary) = primary {
+            self.kind = primary.kind;
         }
     }
 
     pub(crate) fn place(
         &self,
         pack: &KnownPack,
-        folder: &str,
+        folder: &'static str,
         source: AddonKind,
     ) -> InsertionPoint {
-        chosen_place(&pack.entries, self.destination.as_deref()).unwrap_or_else(|| {
+        chosen_place(&pack.entries, self.destination.as_deref(), folder).unwrap_or_else(|| {
             let beside = self.beside.as_deref();
             let beside = beside.and_then(|path| entry_at_name_path(&pack.entries, path));
 
@@ -105,7 +109,7 @@ impl AddChoices {
         let source = self.source;
         let folder = self.kind.install_folder(source);
 
-        holder_at(&pack.entries, &self.place(pack, folder, source), folder)
+        holder_at(&pack.entries, &self.place(pack, folder, source))
     }
 }
 
@@ -161,10 +165,10 @@ impl AddPage {
         &self,
         pack: &KnownPack,
         tree: &TreePage,
-        folder: &str,
+        folder: &'static str,
         source: AddonKind,
     ) -> InsertionPoint {
-        chosen_place(&pack.entries, self.destination.as_deref()).unwrap_or_else(|| {
+        chosen_place(&pack.entries, self.destination.as_deref(), folder).unwrap_or_else(|| {
             let beside = tree.anchor_for_placing(pack);
 
             InsertionPoint::for_new_addon(&pack.entries, beside, folder, source)
@@ -175,11 +179,7 @@ impl AddPage {
         let source = self.source();
         let folder = self.kind.install_folder(source);
 
-        holder_at(
-            &pack.entries,
-            &self.place(pack, tree, folder, source),
-            folder,
-        )
+        holder_at(&pack.entries, &self.place(pack, tree, folder, source))
     }
 }
 

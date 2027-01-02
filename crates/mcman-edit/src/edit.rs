@@ -1,8 +1,5 @@
 use kdl::KdlValue;
-use mcman_model::{
-    addons::{download::DownloadAddon, AddonSource},
-    project_kind::ProjectKind,
-};
+use mcman_model::{addons::Addon, lockfile::File};
 use mcman_types::Side;
 use thiserror::Error;
 
@@ -13,7 +10,7 @@ pub enum InsertionPoint {
     Into(EntryId),
     Before(EntryId),
     After(EntryId),
-    End,
+    InFolder(&'static str),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -34,28 +31,17 @@ impl ReleaseFile {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NewAddon {
-    pub title: String,
-    pub source: AddonSource,
-    pub side: Option<Side>,
-    pub kind: Option<ProjectKind>,
-    pub version: Option<String>,
-    pub download: Option<DownloadAddon>,
-    pub identified: Option<AddonSource>,
-}
-
-impl NewAddon {
-    pub fn folder(&self) -> &'static str {
-        self.kind
-            .map_or("", |kind| kind.install_folder(self.source.kind()))
-    }
+pub struct Addition {
+    pub addon: Addon,
+    pub file: Option<File>,
+    pub version_number: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
     Add {
         place: InsertionPoint,
-        addon: Box<NewAddon>,
+        addition: Box<Addition>,
     },
     AddNode {
         place: InsertionPoint,

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use mcman_edit::NewAddon;
+use mcman_edit::addon_name;
+use mcman_editing::additions::PlannedAddon;
 use ratatui::{layout::Rect, style::Style, text::Line};
 
 use crate::{
@@ -141,11 +142,14 @@ impl Ui {
 
     pub(crate) fn report(
         &mut self,
-        added: &[NewAddon],
+        added: &[PlannedAddon],
         unavailable: &[String],
         mut problems: Vec<String>,
     ) {
-        let names: Vec<&str> = added.iter().map(|addon| addon.title.as_str()).collect();
+        let names: Vec<String> = added
+            .iter()
+            .map(|planned| addon_name(&planned.addition.addon))
+            .collect();
         if !unavailable.is_empty() {
             problems.insert(0, format!("no version of {}", unavailable.join(", ")));
         }

@@ -14,18 +14,18 @@ use crate::{
         draft::{end_of, ManifestDraft},
         nodes, use_node, KdlPack,
     },
-    Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon, ReleaseFile,
+    Edit, EditError, Entry, EntryId, InsertionPoint, ReleaseFile,
 };
 
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
     let mut draft = ManifestDraft::of(pack)?;
     let mut updated = pack.updated.clone();
     let id = match edit {
-        Edit::Add { place, addon } => {
-            if let Some(version) = &addon.version {
-                updated.insert(entry_name(&addon.source), version.clone());
+        Edit::Add { place, addition } => {
+            if let Some(number) = &addition.version_number {
+                updated.insert(entry_name(&addition.addon.source), number.clone());
             }
-            Some(add(&mut draft, pack, place, addon)?)
+            Some(add(&mut draft, pack, place, &addition.addon)?)
         }
         Edit::AddNode {
             place,
@@ -131,18 +131,19 @@ fn add(
     draft: &mut ManifestDraft,
     pack: &KdlPack,
     place: &InsertionPoint,
-    addon: &NewAddon,
+    addon: &Addon,
 ) -> Result<EntryId, EditError> {
     let (mut place, new_folder) = match place {
-        InsertionPoint::End if !addon.folder().is_empty() => {
-            match directory_for(&pack.analysis.entries, addon) {
+        InsertionPoint::InFolder(folder) if !folder.is_empty() => {
+            match directory_for(&pack.analysis.entries, folder, addon.meta.side) {
                 Some(directory) => (InsertionPoint::Into(directory), None),
-                None => (InsertionPoint::End, Some(addon.folder())),
+                None => (InsertionPoint::InFolder(""), Some(*folder)),
             }
         }
         place => (place.clone(), None),
     };
     let side = addon
+        .meta
         .side
         .filter(|side| *side != pack.inherited_side(&place));
     if let Some(folder) = new_folder {
@@ -162,11 +163,11 @@ fn add_block(line: &mut KdlNode) {
     }
 }
 
-fn directory_for(entries: &[Entry], addon: &NewAddon) -> Option<EntryId> {
-    let directories = Entry::directories_installing_to(entries, addon.folder());
+fn directory_for(entries: &[Entry], folder: &str, side: Option<Side>) -> Option<EntryId> {
+    let directories = Entry::directories_installing_to(entries, folder);
     let side_of = |directory: &Entry| Entry::effective_side(entries, &directory.id);
     let reaches_both = |directory: &&&Entry| matches!(side_of(directory), None | Some(Side::Both));
-    let matches_side = |directory: &&&Entry| side_of(directory) == addon.side;
+    let matches_side = |directory: &&&Entry| side_of(directory) == side;
 
     directories
         .iter()

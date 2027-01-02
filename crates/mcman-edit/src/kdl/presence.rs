@@ -39,7 +39,7 @@ impl KdlPack {
 
                 parent.map(|(parent, _)| EntryId(parent.to_owned()))
             }
-            InsertionPoint::End => None,
+            InsertionPoint::InFolder(_) => None,
         };
 
         holder

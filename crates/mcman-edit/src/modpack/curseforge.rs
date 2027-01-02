@@ -10,14 +10,15 @@ use mcman_types::Side;
 use serde_json::{json, Value};
 
 use crate::{
+    addon_name,
     directories::in_directories,
     files::{FilesByPath, PackFiles},
     modpack::{
         file_entry, file_name, folder_at, in_pack, inside_the_pack, is_override, joined, json,
         pack_fields, set_pack_field, PackField,
     },
-    Actions, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents, FileRewrite,
-    InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, Addition, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents,
+    FileRewrite, InsertionPoint, Item, Listing, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -88,16 +89,18 @@ impl CurseForgeDocument {
             .is_some_and(|manifest| manifest.files.iter().any(|file| file.project_id == project))
     }
 
-    fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
-        let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
+    fn add(&mut self, place: &InsertionPoint, addition: &Addition) -> Result<EntryId, EditError> {
+        let addon = &addition.addon;
+        let file = addition.file.as_ref().ok_or(EditError::Unsupported)?;
+        let download = file.download().ok_or(EditError::Unsupported)?;
 
-        if let Some(AddonSource::CurseForge(listed)) = &addon.identified {
+        if let Some(AddonSource::CurseForge(listed)) = &file.addon {
             let (Some(project), Some(file)) = (listed.project_number(), listed.file_number())
             else {
                 return Err(EditError::Unsupported);
             };
             if self.is_listed(project) {
-                return Err(EditError::AlreadyExists(addon.title.clone()));
+                return Err(EditError::AlreadyExists(addon_name(addon)));
             }
             self.change_listed(|files| {
                 files.push(json!({ "projectID": project, "fileID": file, "required": true }));
@@ -108,7 +111,7 @@ impl CurseForgeDocument {
             return Ok(listed_id(project));
         }
 
-        let folder = folder_at(&self.entries(), place, addon.folder())?;
+        let folder = folder_at(&self.entries(), place)?;
         let inside = joined(&folder, file_name(&download.path.to_string())?);
         let path = joined(&self.overrides(), &inside);
         inside_the_pack(&path)?;
@@ -284,7 +287,7 @@ impl PackDocument for CurseForgeDocument {
 
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError> {
         Ok(match edit {
-            Edit::Add { place, addon } => Some(self.add(place, addon)?),
+            Edit::Add { place, addition } => Some(self.add(place, addition)?),
             Edit::Remove { id } => {
                 self.remove(id)?;
                 None

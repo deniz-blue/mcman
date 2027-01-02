@@ -1,9 +1,9 @@
 use mcman_editing::addable::kinds_offered;
 use std::collections::HashMap;
 
-use mcman_edit::{Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon};
+use mcman_edit::{Edit, EditError, Entry, EntryId, InsertionPoint};
 use mcman_editing::{
-    additions::{plan_addition, PlannedAddons},
+    additions::{plan_addition, PlannedAddon, PlannedAddons},
     find::SearchResult,
 };
 use mcman_model::{
@@ -205,7 +205,7 @@ impl App {
         if folder == Entry::holder_of(&self.pack.entries, &id) {
             return;
         }
-        let place = folder.map_or(InsertionPoint::End, InsertionPoint::Into);
+        let place = folder.map_or(InsertionPoint::InFolder(""), InsertionPoint::Into);
         if let Some(moved) = self.edit(&Edit::Move { id, place }) {
             self.tree.reveal(&self.pack, &moved);
             if let Some(page) = self.entry_page_mut() {
@@ -260,36 +260,37 @@ impl App {
             .iter()
             .filter_map(|item| item.as_ref().err().cloned())
             .collect();
-        let mut addons: Vec<NewAddon> = planned.into_iter().flatten().collect();
+        let mut addons: Vec<PlannedAddon> = planned.into_iter().flatten().collect();
         if let (Some(SideSetting(side)), Some(primary)) = (side, addons.first_mut()) {
-            primary.side = side;
+            primary.addition.addon.meta.side = side;
         }
         let before = self.pack.document.duplicate();
         let mut places: HashMap<&str, InsertionPoint> = HashMap::new();
         if let Some(primary) = addons.first() {
-            places.insert(primary.folder(), chosen_place);
+            places.insert(primary.install_folder(), chosen_place);
         }
-        let mut added: Vec<NewAddon> = Vec::new();
+        let mut added: Vec<PlannedAddon> = Vec::new();
         let mut first = None;
         let mut problems = Vec::new();
 
-        for addon in addons {
+        for planned in addons {
+            let folder = planned.install_folder();
             let place = places
-                .get(addon.folder())
+                .get(folder)
                 .cloned()
-                .unwrap_or(InsertionPoint::End);
+                .unwrap_or(InsertionPoint::InFolder(folder));
             let edit = Edit::Add {
                 place,
-                addon: Box::new(addon.clone()),
+                addition: Box::new(planned.addition.clone()),
             };
 
             match self.pack.document.apply(&edit) {
                 Ok(id) => {
                     if let Some(id) = id {
                         first.get_or_insert_with(|| id.clone());
-                        places.insert(addon.folder(), InsertionPoint::After(id));
+                        places.insert(folder, InsertionPoint::After(id));
                     }
-                    added.push(addon);
+                    added.push(planned);
                 }
                 Err(EditError::AlreadyExists(path)) => {
                     problems.push(format!("{path} is there for another side"));

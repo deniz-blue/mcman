@@ -14,8 +14,8 @@ use crate::{
     files::PackFiles,
     modpack::{check_project_is_new, file_name, folder_at, joined},
     packwiz::metafile,
-    Actions, AddonItem, Edit, EditError, Entry, EntryId, FileContents, FileRewrite, InsertionPoint,
-    Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, Addition, AddonItem, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
+    InsertionPoint, Item, Listing, PackDocument, PackHeader, ReleaseFile,
 };
 
 pub const CONTENT_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -203,21 +203,22 @@ impl InstanceDocument {
         path
     }
 
-    fn add_metafile(&mut self, folder: &str, addon: &NewAddon) -> Result<(), EditError> {
-        let path = self.free_metafile(folder, &entry_name(&addon.source));
-        let text = metafile::written(addon)?;
+    fn add_metafile(&mut self, folder: &str, addition: &Addition) -> Result<(), EditError> {
+        let path = self.free_metafile(folder, &entry_name(&addition.addon.source));
+        let text = metafile::written(addition)?;
         self.files.current.insert(path, FileContents::Text(text));
 
         Ok(())
     }
 
-    fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
-        let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
+    fn add(&mut self, place: &InsertionPoint, addition: &Addition) -> Result<EntryId, EditError> {
+        let file = addition.file.as_ref().ok_or(EditError::Unsupported)?;
+        let download = file.download().ok_or(EditError::Unsupported)?;
         let checksums = download.checksums.clone().ok_or(EditError::Unsupported)?;
-        check_project_is_new(&self.entries(), addon)?;
+        check_project_is_new(&self.entries(), &addition.addon, file)?;
         let written = download.path.to_string();
         let name = file_name(&written)?;
-        let folder = folder_at(&self.entries(), place, addon.folder())?;
+        let folder = folder_at(&self.entries(), place)?;
         if !CONTENT_FOLDERS.contains(&folder.as_str()) {
             return Err(EditError::Invalid(format!(
                 "an instance keeps what you add in {}",
@@ -234,7 +235,7 @@ impl InstanceDocument {
                 stored: None,
             },
         );
-        self.add_metafile(&folder, addon)?;
+        self.add_metafile(&folder, addition)?;
 
         Ok(EntryId(path))
     }
@@ -429,7 +430,7 @@ impl PackDocument for InstanceDocument {
 
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError> {
         Ok(match edit {
-            Edit::Add { place, addon } => Some(self.add(place, addon)?),
+            Edit::Add { place, addition } => Some(self.add(place, addition)?),
             Edit::Remove { id } => {
                 self.remove(id)?;
                 None

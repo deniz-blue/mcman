@@ -119,7 +119,7 @@ impl ManifestDraft {
 
                 (offset, indent)
             }
-            InsertionPoint::End => (self.text.len(), String::new()),
+            InsertionPoint::InFolder(_) => (self.text.len(), String::new()),
         })
     }
 

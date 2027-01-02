@@ -4,14 +4,15 @@ use mcman_api::modrinth::{
     ModrinthClient, ModrinthDependencyType, ModrinthProject, ModrinthProjectId, ModrinthVersion,
     ModrinthVersionType,
 };
-use mcman_edit::{entry_name, Entry, InsertionPoint, NewAddon, PackDocument, PackHeader};
+use mcman_edit::{entry_name, Addition, Entry, InsertionPoint, PackDocument, PackHeader};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
     relative_path::RelativePath,
 };
-use mcman_model::addons::{
-    channel::Channel, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource,
+use mcman_model::{
+    addons::{channel::Channel, modrinth::ModrinthAddon, Addon, AddonMeta, AddonSource},
+    lockfile::File,
 };
 use mcman_output::TaskHandle;
 use mcman_types::Side;
@@ -28,7 +29,19 @@ use mcman_resolve::{
     package_cache::download::download_into_store,
 };
 
-pub type PlannedAddons = Vec<Result<NewAddon, String>>;
+pub type PlannedAddons = Vec<Result<PlannedAddon, String>>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlannedAddon {
+    pub addition: Addition,
+    pub kind: ProjectKind,
+}
+
+impl PlannedAddon {
+    pub fn install_folder(&self) -> &'static str {
+        self.kind.install_folder(self.addition.addon.source.kind())
+    }
+}
 
 pub async fn plan_addition(
     ctx: &AppContext,
@@ -56,9 +69,9 @@ pub async fn plan_addition(
     };
     let listed = document.listed_checksums();
     if !listed.is_empty() {
-        for addon in planned.iter_mut().flatten() {
-            if let Some(download) = &mut addon.download {
-                complete(ctx, download, listed).await?;
+        for planned in planned.iter_mut().flatten() {
+            if let Some(file) = &mut planned.addition.file {
+                complete(ctx, file, listed).await?;
             }
         }
     }
@@ -71,7 +84,7 @@ fn header_at(document: &dyn PackDocument, place: &InsertionPoint) -> PackHeader 
         InsertionPoint::Into(id) | InsertionPoint::Before(id) | InsertionPoint::After(id) => {
             Some(id)
         }
-        InsertionPoint::End => None,
+        InsertionPoint::InFolder(_) => None,
     };
 
     let entries = document.entries();
@@ -81,11 +94,10 @@ fn header_at(document: &dyn PackDocument, place: &InsertionPoint) -> PackHeader 
         .map_or_else(|| document.header(), |header| header.as_ref().clone())
 }
 
-async fn complete(
-    ctx: &AppContext,
-    download: &mut DownloadAddon,
-    listed: &[ChecksumAlgorithm],
-) -> Result<()> {
+async fn complete(ctx: &AppContext, file: &mut File, listed: &[ChecksumAlgorithm]) -> Result<()> {
+    let Some(download) = file.download() else {
+        return Ok(());
+    };
     let has_every_one = listed
         .iter()
         .all(|algorithm| download.checksum(*algorithm).is_some());
@@ -105,11 +117,11 @@ async fn complete(
         .objects()
         .checksum(&stored.key, ChecksumAlgorithm::ALL)
         .await?;
-    download.checksums = Some(match download.checksums.take() {
+    file.checksums = Some(match download.checksums {
         Some(listed) => listed.merge(found),
         None => found,
     });
-    download.size = Some(stored.size);
+    file.size = Some(stored.size);
 
     Ok(())
 }
@@ -120,7 +132,7 @@ async fn resolved_once(
     kind: ProjectKind,
     addon: &AddonSource,
     manifest: &Path,
-) -> Result<NewAddon> {
+) -> Result<PlannedAddon> {
     let context = ResolveContext {
         app: ctx,
         manifest: &Location::Path(manifest.to_owned()),
@@ -164,15 +176,30 @@ async fn resolved_once(
         },
     };
 
-    Ok(NewAddon {
-        title,
-        source: addon.clone(),
-        side: addon.kind().runs_only_on(),
-        kind: Some(kind),
-        version,
-        download,
-        identified: identified.as_ref().map(IdentifiedFile::exact_addon),
+    let file = download.as_ref().map(|download| File {
+        addon: identified.as_ref().map(IdentifiedFile::exact_addon),
+        ..File::from(download)
+    });
+
+    Ok(PlannedAddon {
+        addition: Addition {
+            addon: Addon {
+                source: addon.clone(),
+                meta: meta_of(title, addon.kind().runs_only_on()),
+            },
+            file,
+            version_number: version,
+        },
+        kind,
     })
+}
+
+fn meta_of(name: String, side: Option<Side>) -> AddonMeta {
+    AddonMeta {
+        side,
+        name: Some(name),
+        ..AddonMeta::default()
+    }
 }
 
 pub fn title_of(addon: &AddonSource) -> String {
@@ -317,7 +344,7 @@ fn new_addon(
     version: &ModrinthVersion,
     kind: ProjectKind,
     picked: Option<&str>,
-) -> Option<NewAddon> {
+) -> Option<PlannedAddon> {
     let file = version.primary_file()?;
     let channel = match version.version_type {
         ModrinthVersionType::Release => None,
@@ -330,28 +357,32 @@ fn new_addon(
         checksums = checksums.merge(sha1);
     }
 
-    Some(NewAddon {
-        title: project.title.clone(),
-        source: AddonSource::Modrinth(ModrinthAddon {
-            channel: channel.filter(|_| picked.is_none()),
-            loader: kind
-                .declared_loader()
-                .filter(|_| kind_without_a_mod_loader(project).is_none())
-                .map(str::to_owned),
-            ..ModrinthAddon::new(&project.slug, picked.map(str::to_owned))
-        }),
-        side: project.side(),
-        kind: Some(kind),
-        version: Some(version.version_number.clone()),
-        download: Some(DownloadAddon {
-            url: file.url.clone(),
-            path: RelativePath::parse(&file.filename).ok()?,
-            checksums: Some(checksums),
-            size: Some(file.size),
-        }),
-        identified: Some(AddonSource::Modrinth(ModrinthAddon::new(
-            project.id.to_string(),
-            Some(version.id.0.clone()),
-        ))),
+    let source = AddonSource::Modrinth(ModrinthAddon {
+        channel: channel.filter(|_| picked.is_none()),
+        loader: kind
+            .declared_loader()
+            .filter(|_| kind_without_a_mod_loader(project).is_none())
+            .map(str::to_owned),
+        ..ModrinthAddon::new(&project.slug, picked.map(str::to_owned))
+    });
+    let listed = ModrinthAddon::new(project.id.to_string(), Some(version.id.0.clone()));
+    let file = File {
+        url: Some(file.url.clone()),
+        checksums: Some(checksums),
+        size: Some(file.size),
+        addon: Some(AddonSource::Modrinth(listed)),
+        ..File::at(RelativePath::parse(&file.filename).ok()?)
+    };
+
+    Some(PlannedAddon {
+        addition: Addition {
+            addon: Addon {
+                source,
+                meta: meta_of(project.title.clone(), project.side()),
+            },
+            file: Some(file),
+            version_number: Some(version.version_number.clone()),
+        },
+        kind,
     })
 }
