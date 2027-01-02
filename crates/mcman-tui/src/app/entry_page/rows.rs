@@ -247,7 +247,7 @@ impl PageParts {
         let newer = pack.update_for(entry).filter(|_| actions.update);
         parts
             .buttons
-            .extend(newer.map(|release| PageRow::Update(release.version_number.clone())));
+            .extend(newer.map(|release| PageRow::Update(release.number.clone())));
         let is_local_file = path_of(entry).is_some_and(|path| path.is_file());
         parts
             .buttons

@@ -4,7 +4,8 @@ pub(crate) mod hangar;
 pub mod modrinth;
 pub(crate) mod spigot;
 
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
+use mcman_model::lockfile::File;
 use url::Url;
 
 use crate::{
@@ -39,8 +40,8 @@ pub struct PublishedProject {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PublishedRelease {
-    pub file: ReleaseFile,
-    pub other_files: Vec<ReleaseFile>,
+    pub version: ProjectVersion,
+    pub other_files: Vec<File>,
     pub date: Option<String>,
     pub channel: Option<ListedChannel>,
     pub page: Option<Url>,

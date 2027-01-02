@@ -6,14 +6,16 @@ use mcman_api::modrinth::{
     ModrinthProjectId, ModrinthProjectType, ModrinthSearch, ModrinthSearchHit, ModrinthSideSupport,
     ModrinthVersion, ModrinthVersionId, ModrinthVersionQuery, ModrinthVersionType,
 };
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use mcman_model::{
     addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource},
     project_kind::ProjectKind,
     version::exact_version,
 };
 use mcman_resolve::{
-    addon::modrinth::select_version, context::AppContext, modrinth_projects::fetch_projects,
+    addon::modrinth::{resolved_file, select_version},
+    context::AppContext,
+    modrinth_projects::fetch_projects,
 };
 use miette::{miette, IntoDiagnostic, Result};
 
@@ -305,17 +307,13 @@ impl From<ModrinthProjectDetails> for PublishedProject {
     }
 }
 
-pub(crate) fn release_of(version: &ModrinthVersion) -> Option<ReleaseFile> {
+pub(crate) fn release_of(version: &ModrinthVersion) -> Option<ProjectVersion> {
     let file = version.primary_file()?;
 
-    Some(ReleaseFile {
-        version_id: version.id.0.clone(),
-        version_number: version.version_number.clone(),
-        file_name: file.filename.clone(),
-        url: file.url.clone(),
-        sha512: file.hashes.sha512.clone(),
-        sha1: file.hashes.sha1.clone(),
-        size: Some(file.size),
+    Some(ProjectVersion {
+        id: version.id.0.clone(),
+        number: version.version_number.clone(),
+        file: resolved_file(file).ok(),
     })
 }
 
@@ -370,7 +368,7 @@ pub async fn release_taken(
 
 fn listed_release(version: &ModrinthVersion) -> Option<PublishedRelease> {
     Some(PublishedRelease {
-        file: release_of(version)?,
+        version: release_of(version)?,
         date: day_of(&version.date_published),
         channel: Some(
             version
@@ -402,10 +400,10 @@ impl From<ModrinthVersion> for PublishedRelease {
         Self {
             page: ModrinthAddon::new(&version.project_id.0, Some(version.id.0.clone()))
                 .version_page(),
-            file: ReleaseFile {
-                version_id: version.id.0,
-                version_number: version.version_number,
-                ..ReleaseFile::default()
+            version: ProjectVersion {
+                id: version.id.0,
+                number: version.version_number,
+                file: None,
             },
             channel: version.version_type.try_into().ok(),
             date: day_of(&version.date_published),

@@ -3,7 +3,7 @@ use std::{collections::HashMap, fs::File, io::BufReader, path::PathBuf};
 use mcman_api::modrinth::{
     ModrinthFile, ModrinthHashAlgorithm, ModrinthProject, ModrinthProjectId, ModrinthVersion,
 };
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use mcman_io::checksum::{ChecksumAlgorithm, ChecksumHasher};
 use mcman_model::{
     addons::{modrinth::ModrinthAddon, AddonSource},
@@ -14,7 +14,9 @@ use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result};
 
 use mcman_check::jar::Jar;
-use mcman_resolve::{context::AppContext, modrinth_projects::fetch_projects};
+use mcman_resolve::{
+    addon::modrinth::resolved_file, context::AppContext, modrinth_projects::fetch_projects,
+};
 
 #[derive(Clone)]
 pub struct IdentifiedJar {
@@ -109,17 +111,13 @@ impl OnModrinth {
             .find(|file| file.hashes.sha1 == self.sha1)
     }
 
-    pub fn release(&self) -> Option<ReleaseFile> {
+    pub fn release(&self) -> Option<ProjectVersion> {
         let file = self.file()?;
 
-        Some(ReleaseFile {
-            version_id: self.version.id.to_string(),
-            version_number: self.version.version_number.clone(),
-            file_name: file.filename.clone(),
-            url: file.url.clone(),
-            sha512: file.hashes.sha512.clone(),
-            sha1: file.hashes.sha1.clone(),
-            size: Some(file.size),
+        Some(ProjectVersion {
+            id: self.version.id.to_string(),
+            number: self.version.version_number.clone(),
+            file: resolved_file(file).ok(),
         })
     }
 

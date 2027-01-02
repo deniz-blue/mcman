@@ -6,9 +6,10 @@ use mcman_api::curseforge::{
     CurseForgeClass, CurseForgeClient, CurseForgeFile, CurseForgeMod, CurseForgeRelation,
     CurseForgeReleaseType, CurseForgeSearch,
 };
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use mcman_model::{
     addons::{curseforge::CurseForgeAddon, AddonSource},
+    lockfile::File,
     project_kind::ProjectKind,
     version::exact_version,
 };
@@ -236,12 +237,10 @@ fn releases(
                 })
             });
             PublishedRelease {
-                file: ReleaseFile {
-                    version_id: file.id.to_string(),
-                    version_number: file.name().to_owned(),
-                    file_name: file.file_name.clone(),
-                    url: file.download_url.clone().unwrap_or_default(),
-                    ..ReleaseFile::default()
+                version: ProjectVersion {
+                    id: file.id.to_string(),
+                    number: file.name().to_owned(),
+                    file: File::offered(&file.file_name, file.download_url.clone()),
                 },
                 date: day_of(&file.file_date),
                 channel: Some(file.release_type.try_into().unwrap_or(ListedChannel::Alpha)),
@@ -300,10 +299,10 @@ impl TryFrom<CurseForgeReleaseType> for ListedChannel {
 impl From<CurseForgeFile> for PublishedRelease {
     fn from(file: CurseForgeFile) -> Self {
         Self {
-            file: ReleaseFile {
-                version_id: file.id.to_string(),
-                version_number: file.name().to_owned(),
-                ..ReleaseFile::default()
+            version: ProjectVersion {
+                id: file.id.to_string(),
+                number: file.name().to_owned(),
+                file: None,
             },
             channel: file.release_type.try_into().ok(),
             date: day_of(&file.file_date),

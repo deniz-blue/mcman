@@ -18,7 +18,7 @@ use crate::{
         pack_fields, set_pack_field, PackField,
     },
     Actions, Addition, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents,
-    FileRewrite, InsertionPoint, Item, Listing, PackDocument, PackHeader, ReleaseFile,
+    FileRewrite, InsertionPoint, Item, Listing, PackDocument, PackHeader, ProjectVersion,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -148,10 +148,10 @@ impl CurseForgeDocument {
         }
     }
 
-    fn set_version(&mut self, id: &EntryId, release: &ReleaseFile) -> Result<(), EditError> {
+    fn set_version(&mut self, id: &EntryId, release: &ProjectVersion) -> Result<(), EditError> {
         let project = listed_project(id).ok_or(EditError::Unsupported)?;
-        let file: u64 = release.version_id.parse().map_err(|_| {
-            EditError::Invalid(format!("`{}` is not a CurseForge file", release.version_id))
+        let file: u64 = release.id.parse().map_err(|_| {
+            EditError::Invalid(format!("`{}` is not a CurseForge file", release.id))
         })?;
 
         self.change_listed(|files| {

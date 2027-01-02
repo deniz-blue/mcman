@@ -15,10 +15,11 @@ use crate::{
     files::{FilesByPath, PackFiles},
     modpack::{
         check_project_is_new, file_entry, file_name, folder_at, in_pack, inside_the_pack,
-        is_listed_at, is_override, joined, json, pack_fields, set_pack_field, PackField,
+        is_listed_at, is_override, joined, json, pack_fields, release_file, set_pack_field,
+        PackField,
     },
     Actions, Addition, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileRewrite,
-    InsertionPoint, Item, Listing, PackDocument, PackHeader, ReleaseFile,
+    InsertionPoint, Item, Listing, PackDocument, PackHeader, ProjectVersion,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -203,29 +204,33 @@ impl MrpackDocument {
         })
     }
 
-    fn set_version(&mut self, id: &EntryId, release: &ReleaseFile) -> Result<EntryId, EditError> {
+    fn set_version(
+        &mut self,
+        id: &EntryId,
+        release: &ProjectVersion,
+    ) -> Result<EntryId, EditError> {
         let file = self.listed_file(id).ok_or(EditError::Unsupported)?;
         let folder = file.path.parent().map(|folder| folder.to_string());
-        let name = file_name(&release.file_name)?;
-        let path = joined(folder.as_deref().unwrap_or_default(), name);
+        let (download, name) = release_file(release)?;
+        let path = joined(folder.as_deref().unwrap_or_default(), &name);
         if path != id.0 {
             self.check_free(&path)?;
         }
+        let sha512 = download.checksum(ChecksumAlgorithm::Sha512);
         let hashes = hashes(
-            Some(release.sha1.as_str()).filter(|sha1| !sha1.is_empty()),
-            Some(release.sha512.as_str()).filter(|sha512| !sha512.is_empty()),
-            &release.version_number,
+            download.checksum(ChecksumAlgorithm::Sha1),
+            sha512,
+            &release.number,
         )?;
-        let size = release
-            .size
-            .ok_or_else(|| no_size(&release.version_number))?;
+        let size = download.size.ok_or_else(|| no_size(&release.number))?;
+        let url = download.url.as_deref().unwrap_or_default();
 
         self.change_file(id, |file| {
             if path != id.0 {
                 file.insert("path".to_owned(), path.clone().into());
             }
             file.insert("hashes".to_owned(), hashes);
-            file.insert("downloads".to_owned(), json!([release.url]));
+            file.insert("downloads".to_owned(), json!([url]));
             file.insert("fileSize".to_owned(), size.into());
 
             Ok(())
@@ -233,7 +238,7 @@ impl MrpackDocument {
         let held = file.hashes.get(ChecksumAlgorithm::Sha512);
         let project = held.and_then(|hash| self.identified.get(hash));
         if let Some(project) = project.map(|found| found.id.clone()) {
-            self.identify(Some(&release.sha512), &project, &release.version_id);
+            self.identify(sha512, &project, &release.id);
         }
 
         Ok(EntryId(path))

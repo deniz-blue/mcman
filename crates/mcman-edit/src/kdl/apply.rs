@@ -14,7 +14,7 @@ use crate::{
         draft::{end_of, ManifestDraft},
         nodes, use_node, KdlPack,
     },
-    Edit, EditError, Entry, EntryId, InsertionPoint, ReleaseFile,
+    Edit, EditError, Entry, EntryId, InsertionPoint, ProjectVersion,
 };
 
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
@@ -51,13 +51,13 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
             Some(id.clone())
         }
         Edit::Pin { id, release } => {
-            let version = Some(release.version_id.as_str());
+            let version = Some(release.id.as_str());
             updated.remove(&write_version(&mut draft, id, version)?);
             Some(id.clone())
         }
         Edit::SetVersion { id, release } => {
             if let Some(name) = rewrite_pin(&mut draft, id, release)? {
-                updated.insert(name, release.version_number.clone());
+                updated.insert(name, release.number.clone());
             }
             Some(id.clone())
         }
@@ -198,7 +198,7 @@ fn write_version(
 fn rewrite_pin(
     draft: &mut ManifestDraft,
     id: &EntryId,
-    release: &ReleaseFile,
+    release: &ProjectVersion,
 ) -> Result<Option<String>, EditError> {
     let source = written_source(nodes::node(&draft.document, id)?)?;
     let property = source.version_entry().ok_or(EditError::Unsupported)?.name;
@@ -206,9 +206,9 @@ fn rewrite_pin(
         return Ok(Some(entry_name(&source)));
     };
     let version = if looks_like_version_id(pin) {
-        &release.version_id
+        &release.id
     } else {
-        &release.version_number
+        &release.number
     };
     let version = Some(KdlValue::String(version.clone()));
     draft.set_entry(id, property, Position::Property, version)?;

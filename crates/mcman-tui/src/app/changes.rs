@@ -3,7 +3,7 @@ use std::{
     path::Path,
 };
 
-use mcman_edit::{kdl::KdlPack, Edit, Entry, EntryId, PackDocument, ReleaseFile};
+use mcman_edit::{kdl::KdlPack, Edit, Entry, EntryId, PackDocument, ProjectVersion};
 use mcman_kdl::DecodeError;
 use mcman_model::addons::AddonMeta;
 
@@ -144,7 +144,7 @@ impl App {
     }
 
     pub(crate) fn update_entries(&mut self, ids: Vec<EntryId>) {
-        let updates: Vec<(EntryId, ReleaseFile)> = ids
+        let updates: Vec<(EntryId, ProjectVersion)> = ids
             .into_iter()
             .filter_map(|id| {
                 let entry = Entry::find(&self.pack.entries, &id)?;

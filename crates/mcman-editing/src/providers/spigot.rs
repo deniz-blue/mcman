@@ -2,12 +2,13 @@ use async_trait::async_trait;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use jiff::Timestamp;
 use mcman_api::spiget::{SpigetClient, SpigetResource, SpigetVersion};
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use mcman_model::{
     addons::{
         spigot::{resource_id, SpigotAddon},
         AddonSource,
     },
+    lockfile::File,
     version::exact_version,
 };
 use mcman_resolve::{
@@ -168,10 +169,10 @@ fn date_of(seconds: i64) -> Option<String> {
 impl From<SpigetVersion> for PublishedRelease {
     fn from(version: SpigetVersion) -> Self {
         Self {
-            file: ReleaseFile {
-                version_id: version.id.to_string(),
-                version_number: version.name,
-                ..ReleaseFile::default()
+            version: ProjectVersion {
+                id: version.id.to_string(),
+                number: version.name,
+                file: None,
             },
             date: date_of(version.release_date),
             channel: Some(ListedChannel::Release),
@@ -187,19 +188,14 @@ fn download_of(
 ) -> PublishedRelease {
     let is_newest = version.id == resource.version.id;
     let can_be_downloaded = !resource.external && !resource.premium;
-    let url = if can_be_downloaded {
-        client.download_url(resource.id, version.id, is_newest)
-    } else {
-        String::new()
-    };
-    let file_name = file_name(resource, &version);
+    let url = can_be_downloaded.then(|| client.download_url(resource.id, version.id, is_newest));
+    let offered = File::offered(&file_name(resource, &version), url);
     let release = PublishedRelease::from(version);
 
     PublishedRelease {
-        file: ReleaseFile {
-            file_name,
-            url,
-            ..release.file
+        version: ProjectVersion {
+            file: offered,
+            ..release.version
         },
         ..release
     }

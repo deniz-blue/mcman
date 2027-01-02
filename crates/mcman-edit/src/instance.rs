@@ -12,10 +12,10 @@ use crate::{
     directories::in_directories,
     entry_name,
     files::PackFiles,
-    modpack::{check_project_is_new, file_name, folder_at, joined},
+    modpack::{check_project_is_new, file_name, folder_at, joined, release_file},
     packwiz::metafile,
     Actions, Addition, AddonItem, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
-    InsertionPoint, Item, Listing, PackDocument, PackHeader, ReleaseFile,
+    InsertionPoint, Item, Listing, PackDocument, PackHeader, ProjectVersion,
 };
 
 pub const CONTENT_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -260,7 +260,11 @@ impl InstanceDocument {
         Ok(())
     }
 
-    fn set_version(&mut self, id: &EntryId, release: &ReleaseFile) -> Result<EntryId, EditError> {
+    fn set_version(
+        &mut self,
+        id: &EntryId,
+        release: &ProjectVersion,
+    ) -> Result<EntryId, EditError> {
         let content = self.content_of(&id.0).ok_or(EditError::Unsupported)?;
         let folder = content.folder.to_owned();
         let is_disabled = content.file_name != content.name_when_enabled();
@@ -269,7 +273,7 @@ impl InstanceDocument {
         let entry = Entry::find(&entries, id).ok_or(EditError::NoSuchEntry)?;
         let held = entry.modrinth().ok_or(EditError::Unsupported)?;
 
-        let name = file_name(&release.file_name)?;
+        let (download, name) = release_file(release)?;
         let suffix = if is_disabled { DISABLED_SUFFIX } else { "" };
         let path = format!("{}/{folder}/{name}{suffix}", self.game_folder);
         if path != id.0 {
@@ -280,7 +284,7 @@ impl InstanceDocument {
         self.files.current.insert(
             path.clone(),
             FileContents::Download {
-                url: release.url.clone(),
+                url: download.url.clone().unwrap_or_default(),
                 checksums,
                 stored: None,
             },

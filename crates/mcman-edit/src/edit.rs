@@ -14,19 +14,15 @@ pub enum InsertionPoint {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ReleaseFile {
-    pub version_id: String,
-    pub version_number: String,
-    pub file_name: String,
-    pub url: String,
-    pub sha512: String,
-    pub sha1: String,
-    pub size: Option<u64>,
+pub struct ProjectVersion {
+    pub id: String,
+    pub number: String,
+    pub file: Option<File>,
 }
 
-impl ReleaseFile {
+impl ProjectVersion {
     pub fn is_written_as(&self, written: &str) -> bool {
-        self.version_id == written || self.version_number == written
+        self.id == written || self.number == written
     }
 }
 
@@ -61,14 +57,14 @@ pub enum Edit {
     },
     SetVersion {
         id: EntryId,
-        release: ReleaseFile,
+        release: ProjectVersion,
     },
     ClearVersion {
         id: EntryId,
     },
     Pin {
         id: EntryId,
-        release: ReleaseFile,
+        release: ProjectVersion,
     },
     SetField {
         id: EntryId,

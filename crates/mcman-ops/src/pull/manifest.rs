@@ -1,5 +1,5 @@
 use mcman_edit::{
-    kdl::KdlPack, Addition, Edit, Entry, EntryId, InsertionPoint, PackDocument, ReleaseFile,
+    kdl::KdlPack, Addition, Edit, Entry, EntryId, InsertionPoint, PackDocument, ProjectVersion,
 };
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{Addon, AddonMeta};
@@ -149,7 +149,7 @@ pub fn add_use(pack: &mut KdlPack, target: &str, target_side: Side, new: &NewUse
     Ok(())
 }
 
-pub fn set_version(pack: &mut KdlPack, id: EntryId, release: &ReleaseFile) -> Result<()> {
+pub fn set_version(pack: &mut KdlPack, id: EntryId, release: &ProjectVersion) -> Result<()> {
     let is_pinned = Entry::find(&pack.entries(), &id)
         .ok_or_else(|| miette!("the line to change is no longer in the manifest"))?
         .is_pinned();

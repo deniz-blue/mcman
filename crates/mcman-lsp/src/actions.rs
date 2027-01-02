@@ -40,7 +40,7 @@ fn action(entries: &PackEntries, title: String, edits: Vec<Edit>) -> Option<Quic
 
 fn update(entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
     let release = entries.update_for(entry)?.clone();
-    let title = format!("Update {} to {}", entry.name, release.version_number);
+    let title = format!("Update {} to {}", entry.name, release.number);
     let edit = Edit::SetVersion {
         id: entry.id.clone(),
         release,
@@ -87,10 +87,10 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
     )
     .await
     .ok()??;
-    let title = format!("Pin {} to {}", entry.name, found.file.version_number);
+    let title = format!("Pin {} to {}", entry.name, found.version.number);
     let edit = Edit::Pin {
         id: entry.id.clone(),
-        release: found.file,
+        release: found.version,
     };
 
     action(entries, title, vec![edit])

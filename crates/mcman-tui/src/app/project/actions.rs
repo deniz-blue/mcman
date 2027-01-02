@@ -1,4 +1,4 @@
-use mcman_edit::{Edit, ReleaseFile};
+use mcman_edit::{Edit, ProjectVersion};
 use mcman_editing::find::NextStep;
 use mcman_model::addons::AddonSource;
 
@@ -19,11 +19,12 @@ impl App {
         }
     }
 
-    fn at_the_picked_release(mut addon: AddonSource, picked: Option<ReleaseFile>) -> AddonSource {
-        let number = picked
-            .as_ref()
-            .map(|release| release.version_number.clone());
-        let file_id = picked.map(|release| release.version_id);
+    fn at_the_picked_release(
+        mut addon: AddonSource,
+        picked: Option<ProjectVersion>,
+    ) -> AddonSource {
+        let number = picked.as_ref().map(|release| release.number.clone());
+        let file_id = picked.map(|release| release.id);
         let (version, chosen) = match &mut addon {
             AddonSource::Modrinth(addon) => (&mut addon.version, number),
             AddonSource::Hangar(addon) => (&mut addon.version, number),
@@ -47,7 +48,7 @@ impl App {
         addon
     }
 
-    pub(super) fn add_project(&mut self, picked: Option<ReleaseFile>) {
+    pub(super) fn add_project(&mut self, picked: Option<ProjectVersion>) {
         let Some(view) = self.project() else {
             return;
         };
@@ -158,8 +159,8 @@ impl ProjectView {
         is_to_add && self.loaded().is_some() && self.entry_shown(pack).is_none()
     }
 
-    pub(crate) fn release_to_use(&self, pack: &KnownPack) -> Option<&ReleaseFile> {
-        let release = &self.loaded()?.releases.get(self.version)?.file;
+    pub(crate) fn release_to_use(&self, pack: &KnownPack) -> Option<&ProjectVersion> {
+        let release = &self.loaded()?.releases.get(self.version)?.version;
         let can_take_it = match self.entry_shown(pack) {
             Some(entry) => {
                 let is_held = pack

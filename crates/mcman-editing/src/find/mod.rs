@@ -1,7 +1,7 @@
 use mcman_model::addons::{github::GitHubAddon, AddonKind, AddonSource};
 use std::path::PathBuf;
 
-use mcman_edit::{PackHeader, ReleaseFile};
+use mcman_edit::{PackHeader, ProjectVersion};
 use miette::Result;
 
 use crate::providers::{curseforge, github, hangar, modrinth, spigot, PublishedProject};
@@ -71,7 +71,7 @@ pub enum NextStep {
     Add(AddonSource),
     Open(GitHubListing),
     Type(String),
-    Download(ReleaseFile),
+    Download(Box<ProjectVersion>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

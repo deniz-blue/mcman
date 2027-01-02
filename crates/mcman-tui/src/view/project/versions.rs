@@ -87,9 +87,9 @@ fn release_row(
     number_width: usize,
     width: u16,
 ) -> ReleaseRow {
-    let number = &release.file.version_number;
+    let number = &release.version.number;
     let held_style = held
-        .filter(|held| release.file.is_written_as(&held.written_as))
+        .filter(|held| release.version.is_written_as(&held.written_as))
         .map(|held| held.style);
     let marker = held_style.map_or(" ", |_| app.ui.icons().dot());
     let number_style = held_style.unwrap_or_default();
@@ -176,7 +176,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: u16)
     let number_width = page
         .releases
         .iter()
-        .map(|release| release.file.version_number.width())
+        .map(|release| release.version.number.width())
         .max()
         .unwrap_or(0);
     let rows_within = |width: u16| -> Vec<ReleaseRow> {

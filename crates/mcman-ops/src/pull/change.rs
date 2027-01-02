@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, folder::FolderAddon, AddonSource};
 use mcman_store::ObjectKey;
@@ -37,7 +37,7 @@ pub enum PullAction {
     Add(NewUse),
     SetVersion {
         entry: WrittenEntry,
-        release: ReleaseFile,
+        release: ProjectVersion,
         file: ObjectFile,
         replaces: Vec<RelativePath>,
     },

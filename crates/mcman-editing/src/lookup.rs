@@ -4,7 +4,7 @@ use mcman_api::{
     modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion},
     ApiError,
 };
-use mcman_edit::{Entry, PackHeader, ReleaseFile};
+use mcman_edit::{Entry, PackHeader, ProjectVersion};
 use mcman_model::{
     addons::modrinth::{looks_like_version_id, ModrinthAddon},
     platform::Platform,
@@ -49,7 +49,7 @@ impl EntryKey {
 pub struct EntryVersions {
     pub project: ModrinthProject,
     pub chosen: Result<ModrinthVersion, String>,
-    pub newer: Option<ReleaseFile>,
+    pub newer: Option<ProjectVersion>,
 }
 
 impl EntryVersions {
@@ -65,10 +65,10 @@ impl EntryVersions {
         self.chosen.iter().flat_map(required_by)
     }
 
-    pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
+    pub fn update_for(&self, entry: &Entry) -> Option<&ProjectVersion> {
         self.newer
             .as_ref()
-            .filter(|release| entry.version.as_deref() != Some(release.version_number.as_str()))
+            .filter(|release| entry.version.as_deref() != Some(release.number.as_str()))
     }
 }
 
@@ -99,7 +99,7 @@ impl<'a> Choice<'a> {
         &self,
         updates: &ModrinthUpdates,
         key: &EntryKey,
-    ) -> Result<Option<ReleaseFile>, ApiError> {
+    ) -> Result<Option<ProjectVersion>, ApiError> {
         if key.pin().is_none() {
             return Ok(None);
         }

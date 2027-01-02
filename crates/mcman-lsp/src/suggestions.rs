@@ -164,13 +164,15 @@ async fn spigot_versions(context: &AppContext, place: &CompletionSite) -> Vec<Su
 fn release_by_id(found: PublishedRelease) -> Suggestion {
     let date = found.date.unwrap_or_default();
     let channel = found.channel.as_ref().map(ToString::to_string);
+    let file = found.version.file;
+    let name = file.map(|file| file.path.to_string()).unwrap_or_default();
 
     Suggestion {
-        label: found.file.version_number.clone(),
-        value: found.file.version_id,
+        label: found.version.number.clone(),
+        value: found.version.id,
         kind: SuggestionKind::Version,
         detail: Some(format!("{date} · {}", channel.unwrap_or_default())),
-        documentation: Some(found.file.file_name),
+        documentation: Some(name),
         ..Suggestion::default()
     }
 }

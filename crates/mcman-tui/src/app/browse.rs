@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mcman_edit::{kdl::KdlPack, ReleaseFile};
+use mcman_edit::{kdl::KdlPack, ProjectVersion};
 use mcman_editing::{
     download::download_release,
     find::{NextStep, SearchResult},
@@ -69,14 +69,23 @@ impl App {
     }
 
     pub(crate) fn download(&mut self, release: &PublishedRelease) {
-        let first = release.file.clone();
+        let first = release.version.clone();
         if release.other_files.is_empty() {
             return self.save_file(first);
         }
-        let title = first.version_number.clone();
-        let found = std::iter::once(first)
-            .chain(release.other_files.iter().cloned())
-            .map(|file| SearchResult::new(file.file_name.clone(), NextStep::Download(file)))
+        let title = first.number.clone();
+        let found = first
+            .file
+            .iter()
+            .chain(&release.other_files)
+            .map(|file| {
+                let offered = ProjectVersion {
+                    file: Some(file.clone()),
+                    ..first.clone()
+                };
+
+                SearchResult::new(file.path.to_string(), NextStep::Download(Box::new(offered)))
+            })
             .collect();
 
         self.open_page(Page::Choose(Box::new(ChoosePage {
@@ -88,7 +97,7 @@ impl App {
         })));
     }
 
-    pub(crate) fn save_file(&mut self, release: ReleaseFile) {
+    pub(crate) fn save_file(&mut self, release: ProjectVersion) {
         let Some(browsing) = &self.pack.browsing else {
             return;
         };

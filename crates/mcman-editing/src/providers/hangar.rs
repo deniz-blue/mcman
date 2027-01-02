@@ -1,8 +1,9 @@
 use async_trait::async_trait;
 use mcman_api::hangar::{HangarClient, HangarPlatform, HangarProject, HangarVersion};
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use mcman_model::{
     addons::{hangar::HangarAddon, AddonSource},
+    lockfile::File,
     version::exact_version,
 };
 use miette::{miette, IntoDiagnostic, Result};
@@ -154,10 +155,10 @@ impl From<HangarVersion> for PublishedRelease {
         });
 
         Self {
-            file: ReleaseFile {
-                version_id: version.name.clone(),
-                version_number: version.name,
-                ..ReleaseFile::default()
+            version: ProjectVersion {
+                id: version.name.clone(),
+                number: version.name,
+                file: None,
             },
             date: day_of(&version.created_at),
             channel: Some(channel.unwrap_or(ListedChannel::Release)),
@@ -176,14 +177,15 @@ fn release_on(platform: HangarPlatform, mut version: HangarVersion) -> Option<Pu
         .filter(|_| platform == HangarPlatform::Paper);
     let release = PublishedRelease::from(version);
 
+    let url = download.download_url.or(download.external_url);
+    let offered = download
+        .file_info
+        .and_then(|file| File::offered(&file.name, url));
+
     Some(PublishedRelease {
-        file: ReleaseFile {
-            file_name: download.file_info.map(|file| file.name).unwrap_or_default(),
-            url: download
-                .download_url
-                .or(download.external_url)
-                .unwrap_or_default(),
-            ..release.file
+        version: ProjectVersion {
+            file: offered,
+            ..release.version
         },
         channel: release.channel.map(|channel| match channel {
             ListedChannel::Named(_) => ListedChannel::PreRelease,

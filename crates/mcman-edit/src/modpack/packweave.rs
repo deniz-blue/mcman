@@ -19,10 +19,10 @@ use crate::{
     files::{FilesByPath, PackFiles},
     modpack::{
         check_project_is_new, file_entry, file_name, folder_at, in_pack, is_listed_at, is_override,
-        is_same_path, joined, json, pack_fields, set_pack_field, PackField,
+        is_same_path, joined, json, pack_fields, release_file, set_pack_field, PackField,
     },
     Actions, Addition, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents,
-    FileRewrite, InsertionPoint, Item, Listing, PackDocument, PackHeader, ReleaseFile,
+    FileRewrite, InsertionPoint, Item, Listing, PackDocument, PackHeader, ProjectVersion,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -363,19 +363,20 @@ impl PackweaveDocument {
         })
     }
 
-    fn set_version(&mut self, id: &EntryId, release: &ReleaseFile) -> Result<(), EditError> {
+    fn set_version(&mut self, id: &EntryId, release: &ProjectVersion) -> Result<(), EditError> {
         let content = self.content(&id.0).ok_or(EditError::Unsupported)?;
         let provider = json!(content.preferred);
         let provider = provider.as_str().unwrap_or_default().to_owned();
-        let name = file_name(&release.file_name)?.to_owned();
+        let (download, name) = release_file(release)?;
         let text = |value: &str| (!value.is_empty()).then(|| json!(value));
+        let checksum = |algorithm| download.checksum(algorithm).and_then(text);
         let values = [
-            ("versionId", text(&release.version_id)),
+            ("versionId", text(&release.id)),
             ("filename", text(&name)),
-            ("downloadUrl", text(&release.url)),
-            ("sha1", text(&release.sha1)),
-            ("sha512", text(&release.sha512)),
-            ("fileSize", release.size.map(|size| json!(size))),
+            ("downloadUrl", download.url.as_deref().and_then(text)),
+            ("sha1", checksum(ChecksumAlgorithm::Sha1)),
+            ("sha512", checksum(ChecksumAlgorithm::Sha512)),
+            ("fileSize", download.size.map(|size| json!(size))),
         ];
 
         self.change_content(id, |content| {
@@ -391,7 +392,7 @@ impl PackweaveDocument {
                 };
             }
             if source.contains_key("versionNumber") {
-                source.insert("versionNumber".to_owned(), json!(release.version_number));
+                source.insert("versionNumber".to_owned(), json!(release.number));
             }
 
             Ok(())

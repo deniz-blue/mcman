@@ -175,7 +175,7 @@ impl App {
         };
         let is_without_asking = is_without_asking && found.can_be_added && !self.pack.is_browsing();
         match found.next_step.clone() {
-            NextStep::Download(release) => self.save_file(release),
+            NextStep::Download(release) => self.save_file(*release),
             NextStep::Add(addon) => {
                 if is_without_asking {
                     self.add_straight_away(&found.project.title, addon);

@@ -53,7 +53,7 @@ impl fmt::Display for PullAction {
         match self {
             Self::Add(added) => write!(f, "{added}"),
             Self::SetVersion { entry, release, .. } => {
-                write!(f, "update {} to {}", entry.name, release.version_number)
+                write!(f, "update {} to {}", entry.name, release.number)
             }
             Self::Replace { entry, with, .. } => {
                 let line = use_line(&with.source, with.written_side);

@@ -1,4 +1,4 @@
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     layout::Rect,
@@ -140,7 +140,7 @@ pub(crate) fn play_hints(app: &App, hints: &mut Hints) {
     }
 }
 
-fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a ReleaseFile> {
+fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a ProjectVersion> {
     let is_listed = view.tab == Tab::Versions && app.project_focus(view) == ProjectFocus::Body;
     if !is_listed {
         return None;
@@ -148,7 +148,7 @@ fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a ReleaseFil
     if app.pack.is_browsing() {
         let release = view.loaded()?.releases.get(view.version)?;
 
-        Some(&release.file)
+        Some(&release.version)
     } else {
         view.release_to_use(&app.pack)
     }
@@ -161,7 +161,7 @@ pub(crate) fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
             (false, Some(_)) => "use",
             (false, None) => "add",
         };
-        let label = format!("{verb} {}", release.version_number);
+        let label = format!("{verb} {}", release.number);
         hints.word("enter", &label, KeyCode::Enter);
     }
     if app.pack.is_browsing() {

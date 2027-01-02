@@ -1,6 +1,6 @@
 use mcman_edit::{
     kdl::{self, KdlPack},
-    Edit, Entry, PackDocument, PackHeader, ReleaseFile,
+    Edit, Entry, PackDocument, PackHeader, ProjectVersion,
 };
 use mcman_editing::{
     lock::locked_versions,
@@ -64,7 +64,7 @@ impl PackEntries {
         self.versions.get(&EntryKey::of(entry, &self.header)?)
     }
 
-    pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
+    pub fn update_for(&self, entry: &Entry) -> Option<&ProjectVersion> {
         self.versions_of(entry)?
             .update_for(entry)
             .filter(|_| kdl::actions(entry).update)

@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use mcman_io::{checksum::Checksums, relative_path::RelativePath};
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    relative_path::RelativePath,
+};
 use mcman_kdl::KdlNamedNode;
 use serde::{Deserialize, Serialize};
 
@@ -105,6 +108,21 @@ impl File {
             from: (from != path).then_some(from),
             ..Self::at(path)
         }
+    }
+
+    pub fn offered(name: &str, url: Option<String>) -> Option<Self> {
+        let path = RelativePath::parse(name)
+            .ok()
+            .filter(|path| !path.is_root())?;
+
+        Some(Self {
+            url: url.filter(|url| !url.is_empty()),
+            ..Self::at(path)
+        })
+    }
+
+    pub fn checksum(&self, algorithm: ChecksumAlgorithm) -> Option<&str> {
+        self.checksums.as_ref()?.get(algorithm)
     }
 
     pub fn meta_or_default(&self) -> AddonMeta {

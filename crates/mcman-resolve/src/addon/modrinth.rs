@@ -293,20 +293,19 @@ fn select_files<'a>(
 }
 
 fn output_of(files: &[&ModrinthFile]) -> Result<Vec<File>, ProviderError> {
-    files
-        .iter()
-        .map(|file| {
-            let checksums = Checksums::try_from(BTreeMap::from([
-                (ChecksumAlgorithm::Sha1, file.hashes.sha1.clone()),
-                (ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()),
-            ]))?;
+    files.iter().map(|file| resolved_file(file)).collect()
+}
 
-            Ok(File::from(&DownloadAddon {
-                url: file.url.clone(),
-                path: RelativePath::parse(&file.filename)?,
-                checksums: Some(checksums),
-                size: Some(file.size),
-            }))
-        })
-        .collect()
+pub fn resolved_file(file: &ModrinthFile) -> Result<File, ProviderError> {
+    let checksums = Checksums::try_from(BTreeMap::from([
+        (ChecksumAlgorithm::Sha1, file.hashes.sha1.clone()),
+        (ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()),
+    ]))?;
+
+    Ok(File::from(&DownloadAddon {
+        url: file.url.clone(),
+        path: RelativePath::parse(&file.filename)?,
+        checksums: Some(checksums),
+        size: Some(file.size),
+    }))
 }

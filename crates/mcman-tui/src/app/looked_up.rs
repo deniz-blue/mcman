@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use mcman_edit::{Entry, EntryId, ReleaseFile};
+use mcman_edit::{Entry, EntryId, ProjectVersion};
 use mcman_editing::{
     describe::Descriptions,
     lookup::{EntryKey, EntryVersions, VersionsByEntry},
@@ -84,7 +84,7 @@ impl KnownPack {
         entry.problem.clone().or_else(none_fits)
     }
 
-    pub(crate) fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
+    pub(crate) fn update_for(&self, entry: &Entry) -> Option<&ProjectVersion> {
         self.versions_of(entry)?.update_for(entry)
     }
 

@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::{
     addon_name, files::FilesByPath, EditError, Entry, EntryField, EntryId, FieldKind,
-    InsertionPoint, Item,
+    InsertionPoint, Item, ProjectVersion,
 };
 
 mod curseforge;
@@ -112,6 +112,14 @@ pub(crate) fn file_name(name: &str) -> Result<&str, EditError> {
     } else {
         Err(EditError::Invalid(format!("`{name}` is not a file name")))
     }
+}
+
+pub(crate) fn release_file(release: &ProjectVersion) -> Result<(&File, String), EditError> {
+    let file = release.file.as_ref();
+    let name = file.map(|file| file.path.to_string()).unwrap_or_default();
+    file_name(&name)?;
+
+    Ok((file.ok_or(EditError::Unsupported)?, name))
 }
 
 pub(crate) fn check_project_is_new(

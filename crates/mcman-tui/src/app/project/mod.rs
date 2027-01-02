@@ -147,7 +147,7 @@ impl ProjectView {
         let releases = &self.loaded()?.releases;
         let wanted = self.wanted_version.as_deref();
         let is_wanted = |release: &&PublishedRelease| {
-            wanted.is_some_and(|wanted| release.file.is_written_as(wanted))
+            wanted.is_some_and(|wanted| release.version.is_written_as(wanted))
         };
         let is_release =
             |release: &&PublishedRelease| release.channel == Some(ListedChannel::Release);

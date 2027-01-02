@@ -25,7 +25,7 @@ fn hint(entries: &PackEntries, text: &str, node: &NodeAt) -> Option<InlineHint> 
         .map(str::to_owned);
     let update = entries
         .update_for(entry)
-        .map(|release| format!("↑ {}", release.version_number));
+        .map(|release| format!("↑ {}", release.number));
     let parts: Vec<String> = readable.into_iter().chain(update).collect();
 
     (!parts.is_empty()).then(|| InlineHint {

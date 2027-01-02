@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use async_trait::async_trait;
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use mcman_model::addons::{
     buildtools::BuildToolsAddon,
     download::DownloadAddon,
@@ -35,9 +35,9 @@ fn titled(title: impl Into<String>, page: Option<Url>) -> Result<PublishedProjec
 
 fn on_version(name: Option<String>, page: Option<Url>) -> Result<Option<PublishedRelease>> {
     Ok(name.map(|name| PublishedRelease {
-        file: ReleaseFile {
-            version_number: name,
-            ..ReleaseFile::default()
+        version: ProjectVersion {
+            number: name,
+            ..ProjectVersion::default()
         },
         page,
         ..PublishedRelease::default()

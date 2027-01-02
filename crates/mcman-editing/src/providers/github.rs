@@ -1,12 +1,13 @@
 use async_trait::async_trait;
 use glob::Pattern;
 use mcman_api::github::{GitHubRelease, GitHubRepository};
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use mcman_model::{
     addons::{
         github::{GitHubAddon, RepositoryName},
         AddonSource,
     },
+    lockfile::File,
     version::exact_version,
 };
 use mcman_resolve::context::AppContext;
@@ -320,10 +321,10 @@ impl From<GitHubRelease> for PublishedRelease {
         };
 
         Self {
-            file: ReleaseFile {
-                version_id: release.tag_name.clone(),
-                version_number: release.tag_name,
-                ..ReleaseFile::default()
+            version: ProjectVersion {
+                id: release.tag_name.clone(),
+                number: release.tag_name,
+                file: None,
             },
             channel: Some(channel),
             date: release.published_at.as_deref().and_then(day_of),
@@ -341,21 +342,19 @@ fn release_with_files(release: GitHubRelease) -> Option<PublishedRelease> {
     let mut files = installable(&release).into_iter().filter_map(|file| {
         let asset = release.assets.iter().find(|asset| asset.name == file)?;
 
-        Some(ReleaseFile {
-            version_id: release.tag_name.clone(),
-            version_number: release.tag_name.clone(),
-            url: asset.browser_download_url.clone(),
-            file_name: file,
-            ..ReleaseFile::default()
-        })
+        File::offered(&file, Some(asset.browser_download_url.clone()))
     });
     let first = files.next()?;
     let other_files = files.collect();
+    let listed = PublishedRelease::from(release);
 
     Some(PublishedRelease {
-        file: first,
+        version: ProjectVersion {
+            file: Some(first),
+            ..listed.version
+        },
         other_files,
-        ..release.into()
+        ..listed
     })
 }
 

@@ -1,4 +1,4 @@
-use mcman_edit::ReleaseFile;
+use mcman_edit::ProjectVersion;
 use mcman_editing::{
     describe::{describer, Support},
     providers::{ListedChannel, PublishedProject, PublishedRelease},
@@ -113,7 +113,7 @@ fn card(info: &PublishedProject, version: Option<String>) -> String {
 }
 
 fn held_version(held: &PublishedRelease) -> String {
-    let number = &held.file.version_number;
+    let number = &held.version.number;
     let name = match &held.page {
         Some(page) => format!("[`{number}`]({page})"),
         None => format!("`{number}`"),
@@ -140,22 +140,23 @@ fn version_line(
     releases: &[PublishedRelease],
     pinned: Option<&str>,
     latest: Option<&PublishedRelease>,
-    update: Option<&ReleaseFile>,
+    update: Option<&ProjectVersion>,
 ) -> String {
-    let is_pinned =
-        |found: &&PublishedRelease| pinned.is_some_and(|pinned| found.file.is_written_as(pinned));
+    let is_pinned = |found: &&PublishedRelease| {
+        pinned.is_some_and(|pinned| found.version.is_written_as(pinned))
+    };
     let named = |found: &PublishedRelease| {
         let date = found.date.as_deref().unwrap_or_default();
 
-        format!("`{}` ({date})", found.file.version_number)
+        format!("`{}` ({date})", found.version.number)
     };
 
     match (releases.iter().find(is_pinned), update) {
         (Some(held), Some(update)) => {
             let newer = releases
                 .iter()
-                .find(|found| found.file == *update)
-                .map_or_else(|| format!("`{}`", update.version_number), named);
+                .find(|found| found.version == *update)
+                .map_or_else(|| format!("`{}`", update.number), named);
 
             format!("on {} · newer: {newer}", named(held))
         }
