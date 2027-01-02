@@ -19,7 +19,7 @@ use crate::{
         looked_up::Lookup,
         movement::{Movable, Movement},
         pack::KnownPack,
-        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageRequest, PanelShows},
+        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageReply, PanelShows},
         ui::Ui,
         App, Page,
     },
@@ -145,11 +145,11 @@ impl PageBehaviour for EntryPage {
         self.typing.as_mut().map(|typing| &mut typing.input)
     }
 
-    fn move_its_own_way(&mut self, movement: Movement) -> Option<PageRequest> {
+    fn move_its_own_way(&mut self, movement: Movement) -> Option<PageReply> {
         let Movement::Step(by) = movement else {
             return None;
         };
-        Some(PageRequest::in_app(move |app| {
+        Some(PageReply::in_app(move |app| {
             app.step_a_line_of_the_entry_page(by);
         }))
     }

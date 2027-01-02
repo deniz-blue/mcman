@@ -9,7 +9,7 @@ use ratatui::{
 use super::{
     behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
     keys::{KeyTable, PageKey, ENTER_OR_SPACE, LEFT, RIGHT},
-    requests::PageRequest,
+    requests::PageReply,
     setting_choice::SettingChoicePage,
     Page,
 };
@@ -85,9 +85,9 @@ impl SettingsPage {
         Self::rows().nth(self.selected)
     }
 
-    fn change(&self, ui: &Ui) -> PageRequest {
+    fn change(&self, ui: &Ui) -> PageReply {
         let Some(setting) = self.selected_setting() else {
-            return PageRequest::Nothing;
+            return PageReply::Nothing;
         };
         if !setting.opens_a_page() {
             return self.step(1, ui);
@@ -96,25 +96,25 @@ impl SettingsPage {
 
         let page = SettingChoicePage { setting, selected };
 
-        PageRequest::Open(Page::SettingChoice(Box::new(page)))
+        PageReply::Open(Page::SettingChoice(Box::new(page)))
     }
 
-    fn step(&self, by: isize, ui: &Ui) -> PageRequest {
+    fn step(&self, by: isize, ui: &Ui) -> PageReply {
         let Some(setting) = self.selected_setting() else {
-            return PageRequest::Nothing;
+            return PageReply::Nothing;
         };
         if setting.opens_a_page() {
             return if by > 0 {
                 self.change(ui)
             } else {
-                PageRequest::Nothing
+                PageReply::Nothing
             };
         }
         let count = setting.choices().len();
         let chosen = setting.chosen(&ui.settings, ui.icons());
         let next = (chosen as isize + by).rem_euclid(count as isize);
 
-        PageRequest::ApplySetting {
+        PageReply::ApplySetting {
             setting,
             choice: next as usize,
         }
@@ -176,7 +176,7 @@ impl PageBehaviour for SettingsPage {
         crumbs.push(crumb(Icon::Settings, "settings", Go::Depth(depth)));
     }
 
-    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageReply> {
         Self::KEYS.press(self, KeyEvent::from(KeyCode::Enter), pack, ui)
     }
 

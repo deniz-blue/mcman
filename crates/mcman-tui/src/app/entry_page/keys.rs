@@ -12,7 +12,7 @@ use crate::{
         disk_path,
         entry_page::{version_is_picked_from_a_list, EntryPage, PageRow, Typing},
         pack::KnownPack,
-        pages::{PageKeys, PageRequest},
+        pages::{PageKeys, PageReply},
         ui::Ui,
         App, ValueMenu,
     },
@@ -56,33 +56,33 @@ fn row_a_line_away(rows: &[PageRow], selected: usize, by: isize) -> usize {
 }
 
 impl PageKeys for EntryPage {
-    fn press(&mut self, key: KeyEvent, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+    fn press(&mut self, key: KeyEvent, pack: &KnownPack, ui: &mut Ui) -> Option<PageReply> {
         ui.notice = None;
         let Some(entry) = pack.entry_by_id(&self.id) else {
-            return Some(PageRequest::Back);
+            return Some(PageReply::Back);
         };
         if self.typing.is_some() {
             return Some(self.press_while_typing(key, ui));
         }
         match key.code {
-            KeyCode::Esc | KeyCode::Backspace | KeyCode::Tab => Some(PageRequest::Back),
+            KeyCode::Esc | KeyCode::Backspace | KeyCode::Tab => Some(PageReply::Back),
             KeyCode::Left | KeyCode::Char('h') => {
                 Some(if self.step_between_buttons(pack, &entry, -1) {
-                    PageRequest::Nothing
+                    PageReply::Nothing
                 } else {
-                    PageRequest::Back
+                    PageReply::Back
                 })
             }
             KeyCode::Right | KeyCode::Char('l') => {
                 Some(if self.step_between_buttons(pack, &entry, 1) {
-                    PageRequest::Nothing
+                    PageReply::Nothing
                 } else {
-                    PageRequest::ActOnEntryPageRow(self.selected)
+                    PageReply::ActOnEntryPageRow(self.selected)
                 })
             }
-            KeyCode::Enter => Some(PageRequest::ActOnEntryPageRow(self.selected)),
+            KeyCode::Enter => Some(PageReply::ActOnEntryPageRow(self.selected)),
             code => UserCommand::on_key(ENTRY_PAGE_COMMANDS, code.into())
-                .map(PageRequest::RunOnTheOpenedEntry),
+                .map(PageReply::RunOnTheOpenedEntry),
         }
     }
 
@@ -115,7 +115,7 @@ impl EntryPage {
         }
     }
 
-    fn press_while_typing(&mut self, key: KeyEvent, ui: &mut Ui) -> PageRequest {
+    fn press_while_typing(&mut self, key: KeyEvent, ui: &mut Ui) -> PageReply {
         match key.code {
             KeyCode::Esc => self.typing = None,
             KeyCode::Enter => return self.write_typed(ui),
@@ -126,24 +126,24 @@ impl EntryPage {
             }
         }
 
-        PageRequest::Nothing
+        PageReply::Nothing
     }
 
-    fn write_typed(&mut self, ui: &mut Ui) -> PageRequest {
+    fn write_typed(&mut self, ui: &mut Ui) -> PageReply {
         let Some(typing) = &self.typing else {
-            return PageRequest::Nothing;
+            return PageReply::Nothing;
         };
         let text = typing.input.value().trim().to_owned();
         let field = typing.field.clone();
         let is_a_number = typing.kind == FieldKind::Number;
         if is_a_number && !text.is_empty() && text.parse::<i128>().is_err() {
             ui.complain(format!("{field} is a number"));
-            return PageRequest::Nothing;
+            return PageReply::Nothing;
         }
         let value = Some(text).filter(|text| !text.is_empty());
         self.typing = None;
 
-        PageRequest::SetField {
+        PageReply::SetField {
             entry: self.id.clone(),
             field,
             value,

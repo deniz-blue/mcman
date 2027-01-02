@@ -12,7 +12,7 @@ use unicode_width::UnicodeWidthStr;
 use super::{
     behaviour::{AfterReload, DrawFromTheApp, HasKeyTable, PageBehaviour},
     keys::{KeyTable, PageKey, ENTER, ESCAPE_KEY},
-    requests::PageRequest,
+    requests::PageReply,
 };
 use crate::{
     app::{
@@ -50,25 +50,25 @@ impl HasKeyTable for PickPage {
         PageKey {
             shortcuts: ESCAPE_KEY,
             words: |_, _, _| Some("back"),
-            run: Some(|_, _, _| PageRequest::Back),
+            run: Some(|_, _, _| PageReply::Back),
         },
     ]);
 
-    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageRequest> {
+    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageReply> {
         let is_empty = self
             .typed
             .as_ref()
             .is_none_or(|input| input.value().is_empty());
 
         match key.code {
-            KeyCode::Backspace if is_empty => Some(PageRequest::Back),
+            KeyCode::Backspace if is_empty => Some(PageReply::Back),
             KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Left | KeyCode::Right
                 if self.typed.is_some() =>
             {
                 self.type_into_the_field(key);
-                Some(PageRequest::Nothing)
+                Some(PageReply::Nothing)
             }
-            KeyCode::Left | KeyCode::Char('h') => Some(PageRequest::Back),
+            KeyCode::Left | KeyCode::Char('h') => Some(PageReply::Back),
             KeyCode::Char(' ') => Some(self.pick()),
             _ => None,
         }
@@ -104,14 +104,14 @@ impl PickPage {
         shown
     }
 
-    fn pick(&self) -> PageRequest {
+    fn pick(&self) -> PageReply {
         match self.shown().into_iter().nth(self.selected) {
-            Some(chosen) => PageRequest::Picked {
+            Some(chosen) => PageReply::Picked {
                 entry: self.id.clone(),
                 field: self.field.clone(),
                 value: chosen.value,
             },
-            None => PageRequest::Nothing,
+            None => PageReply::Nothing,
         }
     }
 
@@ -181,7 +181,7 @@ impl PickPage {
 }
 
 impl PageBehaviour for PickPage {
-    fn receive(&mut self) -> PageRequest {
+    fn receive(&mut self) -> PageReply {
         match self.awaited.take_if_arrived() {
             Some(Ok(versions)) => {
                 let listed = versions.into_iter().map(|version| {
@@ -196,7 +196,7 @@ impl PageBehaviour for PickPage {
             None => {}
         }
 
-        PageRequest::Nothing
+        PageReply::Nothing
     }
 
     fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
@@ -230,13 +230,13 @@ impl PageBehaviour for PickPage {
         self.typed.as_mut()
     }
 
-    fn text_edited(&mut self) -> Option<PageRequest> {
+    fn text_edited(&mut self) -> Option<PageReply> {
         self.selected = 0;
 
         None
     }
 
-    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageReply> {
         Some(self.pick())
     }
 

@@ -11,7 +11,7 @@ use ratatui::{
 use super::{
     behaviour::{AfterReload, DrawFromTheApp, HasKeyTable, PageBehaviour, PanelShows, Popup},
     keys::{KeyTable, PageKey, ENTER, ESCAPE_KEY},
-    requests::PageRequest,
+    requests::PageReply,
     Page,
 };
 use crate::{
@@ -57,9 +57,9 @@ impl HasKeyTable for AddMenu {
         },
     ]);
 
-    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageRequest> {
+    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageReply> {
         match MenuKey::of(key.code) {
-            Some(MenuKey::Leave) => Some(PageRequest::Back),
+            Some(MenuKey::Leave) => Some(PageReply::Back),
             Some(MenuKey::Choose) => Some(self.choose()),
             None => {
                 self.selected = self
@@ -74,10 +74,10 @@ impl HasKeyTable for AddMenu {
 }
 
 impl AddMenu {
-    fn choose(&self) -> PageRequest {
+    fn choose(&self) -> PageReply {
         match self.choices.get(self.selected) {
-            None => PageRequest::Nothing,
-            Some(&choice) => PageRequest::ChooseFromTheAddMenu {
+            None => PageReply::Nothing,
+            Some(&choice) => PageReply::ChooseFromTheAddMenu {
                 choice,
                 container: self.container.clone(),
                 place: self.place.clone(),
@@ -188,7 +188,7 @@ impl PageBehaviour for AddMenu {
 
     fn add_crumbs(&self, _app: &App, _depth: usize, _crumbs: &mut Vec<Crumb>) {}
 
-    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageReply> {
         Some(self.choose())
     }
 

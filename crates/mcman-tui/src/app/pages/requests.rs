@@ -13,7 +13,7 @@ use crate::{
     settings::Setting,
 };
 
-pub(crate) enum PageRequest {
+pub(crate) enum PageReply {
     Nothing,
     Back,
     Open(Page),
@@ -79,7 +79,7 @@ pub(crate) enum PageRequest {
     InApp(Box<dyn FnOnce(&mut App)>),
 }
 
-impl PageRequest {
+impl PageReply {
     pub(crate) fn in_app(run: impl FnOnce(&mut App) + 'static) -> Self {
         Self::InApp(Box::new(run))
     }
@@ -102,60 +102,60 @@ impl App {
         }
     }
 
-    pub(crate) fn carry_out(&mut self, request: PageRequest) {
+    pub(crate) fn carry_out(&mut self, request: PageReply) {
         match request {
-            PageRequest::Nothing => {}
-            PageRequest::Back => self.back(),
-            PageRequest::Open(page) => self.open_page(page),
-            PageRequest::ApplySetting { setting, choice } => self.apply_setting(setting, choice),
-            PageRequest::DestinationPicked { moving, folder } => {
+            PageReply::Nothing => {}
+            PageReply::Back => self.back(),
+            PageReply::Open(page) => self.open_page(page),
+            PageReply::ApplySetting { setting, choice } => self.apply_setting(setting, choice),
+            PageReply::DestinationPicked { moving, folder } => {
                 self.set_destination(moving, folder);
             }
-            PageRequest::Add {
+            PageReply::Add {
                 planned,
                 side,
                 addon,
                 add_choices,
             } => self.add_confirmed(planned, side, addon, &add_choices),
-            PageRequest::ChooseDestination => self.choose_destination(),
-            PageRequest::OpenResult { is_without_asking } => self.open_result(is_without_asking),
-            PageRequest::SubmitSearch { is_without_asking } => {
+            PageReply::ChooseDestination => self.choose_destination(),
+            PageReply::OpenResult { is_without_asking } => self.open_result(is_without_asking),
+            PageReply::SubmitSearch { is_without_asking } => {
                 if !self.open_typed_address() {
                     self.open_result(is_without_asking);
                 }
             }
-            PageRequest::SearchAsTyped => self.typed_into_add(false),
-            PageRequest::SaveUnderTheTypedName => self.save_under_the_typed_name(),
-            PageRequest::ConfirmSave => self.confirm_save(),
-            PageRequest::Picked {
+            PageReply::SearchAsTyped => self.typed_into_add(false),
+            PageReply::SaveUnderTheTypedName => self.save_under_the_typed_name(),
+            PageReply::ConfirmSave => self.confirm_save(),
+            PageReply::Picked {
                 entry,
                 field,
                 value,
             } => self.set_picked(&entry, field, value),
-            PageRequest::ChooseSideOfTheAddition(written) => {
+            PageReply::ChooseSideOfTheAddition(written) => {
                 self.choose_side(SideOf::Addition, written);
             }
-            PageRequest::OnTheTree(key) => self.press_on_the_tree(key),
-            PageRequest::Run(command) => command.run_if_allowed(self),
-            PageRequest::BackAndRun(command) => {
+            PageReply::OnTheTree(key) => self.press_on_the_tree(key),
+            PageReply::Run(command) => command.run_if_allowed(self),
+            PageReply::BackAndRun(command) => {
                 self.back();
                 command.run_if_allowed(self);
             }
-            PageRequest::RunOnTheOpenedEntry(command) => {
+            PageReply::RunOnTheOpenedEntry(command) => {
                 if let Some(entry) = self.entry_on_page() {
                     command.run(self, Screen::EntryPage(&entry));
                 }
             }
-            PageRequest::ActOnEntryPageRow(index) => {
+            PageReply::ActOnEntryPageRow(index) => {
                 if let Some(entry) = self.entry_on_page() {
                     self.act_on_page_row(&entry, index);
                 }
             }
-            PageRequest::LeaveTheChooser => self.leave_the_chooser(),
-            PageRequest::TakeTheChooserRow => self.take_choice(),
-            PageRequest::KillTheGame => self.kill_the_game(),
-            PageRequest::ActivatePlayFocus => self.activate_play_focus(),
-            PageRequest::SetField {
+            PageReply::LeaveTheChooser => self.leave_the_chooser(),
+            PageReply::TakeTheChooserRow => self.take_choice(),
+            PageReply::KillTheGame => self.kill_the_game(),
+            PageReply::ActivatePlayFocus => self.activate_play_focus(),
+            PageReply::SetField {
                 entry,
                 field,
                 value,
@@ -164,17 +164,17 @@ impl App {
                     self.set_field(&entry, field, value);
                 }
             }
-            PageRequest::OpenCommandPalette => self.open_command_palette(),
-            PageRequest::OpenRow => self.open_row(),
-            PageRequest::SetOpen { id, open } => self.set_open(&id, open),
-            PageRequest::ChooseFromTheAddMenu {
+            PageReply::OpenCommandPalette => self.open_command_palette(),
+            PageReply::OpenRow => self.open_row(),
+            PageReply::SetOpen { id, open } => self.set_open(&id, open),
+            PageReply::ChooseFromTheAddMenu {
                 choice,
                 container,
                 place,
             } => self.add_chosen(choice, &container, place),
-            PageRequest::WriteName(name) => self.write_name(&name),
-            PageRequest::TakeBackTheUnnamed { undo_to } => self.take_back_the_unnamed(undo_to),
-            PageRequest::InApp(run) => run(self),
+            PageReply::WriteName(name) => self.write_name(&name),
+            PageReply::TakeBackTheUnnamed { undo_to } => self.take_back_the_unnamed(undo_to),
+            PageReply::InApp(run) => run(self),
         }
     }
 }

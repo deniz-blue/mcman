@@ -12,7 +12,7 @@ use crate::{
         movement::Movable,
         pack::KnownPack,
         pages::{
-            DrawFromTheApp, HasKeyTable, KeyTable, PageBehaviour, PageKey, PageRequest, PanelShows,
+            DrawFromTheApp, HasKeyTable, KeyTable, PageBehaviour, PageKey, PageReply, PanelShows,
             Popup, ENTER, ESCAPE_KEY,
         },
         ui::Ui,
@@ -47,12 +47,10 @@ impl CommandPalette {
             .collect()
     }
 
-    fn run_chosen(&self) -> PageRequest {
+    fn run_chosen(&self) -> PageReply {
         self.shown()
             .get(self.selected)
-            .map_or(PageRequest::Nothing, |command| {
-                PageRequest::BackAndRun(command)
-            })
+            .map_or(PageReply::Nothing, |command| PageReply::BackAndRun(command))
     }
 }
 
@@ -88,21 +86,21 @@ impl HasKeyTable for CommandPalette {
         PageKey {
             shortcuts: ESCAPE_KEY,
             words: |_, _, _| Some("close"),
-            run: Some(|_, _, _| PageRequest::Back),
+            run: Some(|_, _, _| PageReply::Back),
         },
     ]);
 
-    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageRequest> {
+    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageReply> {
         match key.code {
             KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => None,
-            KeyCode::Backspace if self.input.value().is_empty() => Some(PageRequest::Back),
+            KeyCode::Backspace if self.input.value().is_empty() => Some(PageReply::Back),
             _ => {
                 let changed = self.input.handle_event(&Event::Key(key));
                 if changed.is_some_and(|changed| changed.value) {
                     self.selected = 0;
                 }
 
-                Some(PageRequest::Nothing)
+                Some(PageReply::Nothing)
             }
         }
     }
@@ -134,13 +132,13 @@ impl PageBehaviour for CommandPalette {
         Some(&mut self.input)
     }
 
-    fn text_edited(&mut self) -> Option<PageRequest> {
+    fn text_edited(&mut self) -> Option<PageReply> {
         self.selected = 0;
 
         None
     }
 
-    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageReply> {
         Some(self.run_chosen())
     }
 

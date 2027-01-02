@@ -13,7 +13,7 @@ use tui_input::{backend::crossterm::EventHandler, Input};
 use super::{
     behaviour::{AfterReload, DrawFromTheApp, HasKeyTable, PageBehaviour, Popup},
     keys::{KeyTable, PageKey, ENTER, ESCAPE_KEY, TAB},
-    requests::PageRequest,
+    requests::PageReply,
 };
 use crate::{
     app::{crumbs::Crumb, movement::Movable, pack::KnownPack, ui::Ui, App, Movement},
@@ -78,28 +78,25 @@ impl HasKeyTable for Naming {
         PageKey {
             shortcuts: ENTER,
             words: |_, _, _| Some("create"),
-            run: Some(|page, _, _| {
-                page.name()
-                    .map_or(PageRequest::Nothing, PageRequest::WriteName)
-            }),
+            run: Some(|page, _, _| page.name().map_or(PageReply::Nothing, PageReply::WriteName)),
         },
         PageKey {
             shortcuts: TAB,
             words: |page, _, _| (!page.suggestions().is_empty()).then_some("complete"),
             run: Some(|page, _, _| {
                 page.complete();
-                PageRequest::Nothing
+                PageReply::Nothing
             }),
         },
         PageKey {
             shortcuts: ESCAPE_KEY,
             words: |_, _, _| Some("cancel"),
-            run: Some(|_, _, _| PageRequest::Back),
+            run: Some(|_, _, _| PageReply::Back),
         },
     ]);
     const A_KEY_CLEARS_THE_NOTICE: bool = true;
 
-    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageRequest> {
+    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageReply> {
         let count = self.suggestions().len();
         match key.code {
             KeyCode::Up | KeyCode::Down if count > 0 => {
@@ -113,7 +110,7 @@ impl HasKeyTable for Naming {
             }
         }
 
-        Some(PageRequest::Nothing)
+        Some(PageReply::Nothing)
     }
 }
 
@@ -269,7 +266,7 @@ impl PageBehaviour for Naming {
         Some(&mut self.input)
     }
 
-    fn text_edited(&mut self) -> Option<PageRequest> {
+    fn text_edited(&mut self) -> Option<PageReply> {
         self.moved_to = None;
 
         None
@@ -300,8 +297,8 @@ impl PageBehaviour for Naming {
         AfterReload::Closes
     }
 
-    fn close(self: Box<Self>) -> Option<PageRequest> {
-        Some(PageRequest::TakeBackTheUnnamed {
+    fn close(self: Box<Self>) -> Option<PageReply> {
+        Some(PageReply::TakeBackTheUnnamed {
             undo_to: self.undo_to,
         })
     }

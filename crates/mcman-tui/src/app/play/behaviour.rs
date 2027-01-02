@@ -7,7 +7,7 @@ use crate::{
         crumbs::{crumb, Crumb, Go},
         movement::{Movable, Movement},
         pack::KnownPack,
-        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageRequest},
+        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageReply},
         ui::Ui,
         App, PlayPage, PlayView,
     },
@@ -56,7 +56,7 @@ impl PageBehaviour for PlayPage {
         }
     }
 
-    fn text_edited(&mut self) -> Option<PageRequest> {
+    fn text_edited(&mut self) -> Option<PageReply> {
         if let PlayView::Choosing(chooser) = &mut self.view {
             chooser.select_the_first_match();
         }
@@ -64,14 +64,14 @@ impl PageBehaviour for PlayPage {
         None
     }
 
-    fn move_its_own_way(&mut self, movement: Movement) -> Option<PageRequest> {
+    fn move_its_own_way(&mut self, movement: Movement) -> Option<PageReply> {
         let (Movement::Step(by) | Movement::Wheel(by), PlayView::Playing(_)) =
             (movement, &self.view)
         else {
             return None;
         };
 
-        Some(PageRequest::in_app(move |app| {
+        Some(PageReply::in_app(move |app| {
             app.move_or_scroll_the_session(by);
         }))
     }

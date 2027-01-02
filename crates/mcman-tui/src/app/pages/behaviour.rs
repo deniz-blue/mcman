@@ -2,7 +2,7 @@ use mcman_edit::EntryId;
 use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
 use tui_input::Input;
 
-use super::{keys::KeyTable, requests::PageRequest};
+use super::{keys::KeyTable, requests::PageReply};
 use crate::{
     app::{
         crumbs::Crumb,
@@ -41,7 +41,7 @@ pub(crate) enum AfterReload<'page> {
 }
 
 pub(crate) trait PageKeys {
-    fn press(&mut self, key: KeyEvent, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest>;
+    fn press(&mut self, key: KeyEvent, pack: &KnownPack, ui: &mut Ui) -> Option<PageReply>;
 
     fn footer_hints(&self, app: &App, hints: &mut Hints);
 }
@@ -50,13 +50,13 @@ pub(crate) trait HasKeyTable: Sized + 'static {
     const KEYS: KeyTable<Self>;
     const A_KEY_CLEARS_THE_NOTICE: bool = false;
 
-    fn press_unlisted(&mut self, _key: KeyEvent, _pack: &KnownPack) -> Option<PageRequest> {
+    fn press_unlisted(&mut self, _key: KeyEvent, _pack: &KnownPack) -> Option<PageReply> {
         None
     }
 }
 
 impl<Shown: HasKeyTable> PageKeys for Shown {
-    fn press(&mut self, key: KeyEvent, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+    fn press(&mut self, key: KeyEvent, pack: &KnownPack, ui: &mut Ui) -> Option<PageReply> {
         if Self::A_KEY_CLEARS_THE_NOTICE {
             ui.notice = None;
         }
@@ -88,15 +88,15 @@ pub(crate) trait PageBehaviour: PageKeys {
         None
     }
 
-    fn text_edited(&mut self) -> Option<PageRequest> {
+    fn text_edited(&mut self) -> Option<PageReply> {
         None
     }
 
-    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageReply> {
         None
     }
 
-    fn move_its_own_way(&mut self, _movement: Movement) -> Option<PageRequest> {
+    fn move_its_own_way(&mut self, _movement: Movement) -> Option<PageReply> {
         None
     }
 
@@ -136,11 +136,11 @@ pub(crate) trait PageBehaviour: PageKeys {
         AfterReload::Stays
     }
 
-    fn receive(&mut self) -> PageRequest {
-        PageRequest::Nothing
+    fn receive(&mut self) -> PageReply {
+        PageReply::Nothing
     }
 
-    fn close(self: Box<Self>) -> Option<PageRequest> {
+    fn close(self: Box<Self>) -> Option<PageReply> {
         None
     }
 }

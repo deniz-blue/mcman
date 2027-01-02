@@ -9,7 +9,7 @@ use ratatui::{
 use super::{
     behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
     keys::{KeyTable, PageKey, ENTER_OR_SPACE},
-    requests::PageRequest,
+    requests::PageReply,
     settings::{icons_in, SettingsPage},
 };
 use crate::{
@@ -38,7 +38,7 @@ impl HasKeyTable for SettingChoicePage {
         PageKey {
             shortcuts: ENTER_OR_SPACE,
             words: |_, _, _| Some("choose"),
-            run: Some(|page, _, _| PageRequest::ApplySetting {
+            run: Some(|page, _, _| PageReply::ApplySetting {
                 setting: page.setting,
                 choice: page.selected,
             }),
@@ -110,7 +110,7 @@ impl PageBehaviour for SettingChoicePage {
         crumbs.push(crumb(None, self.setting.label(), Go::Depth(depth)));
     }
 
-    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageReply> {
         Self::KEYS.press(self, KeyEvent::from(KeyCode::Enter), pack, ui)
     }
 

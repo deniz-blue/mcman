@@ -14,7 +14,7 @@ use tui_input::{backend::crossterm::EventHandler, Input};
 use super::{
     behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
     keys::{KeyTable, PageKey, ENTER, ESCAPE_KEY},
-    requests::PageRequest,
+    requests::PageReply,
     Page,
 };
 use crate::{
@@ -51,18 +51,18 @@ impl HasKeyTable for SaveAsPage {
                     "save anyway"
                 })
             },
-            run: Some(|_, _, _| PageRequest::SaveUnderTheTypedName),
+            run: Some(|_, _, _| PageReply::SaveUnderTheTypedName),
         },
         PageKey {
             shortcuts: ESCAPE_KEY,
             words: |_, _, _| Some("cancel"),
-            run: Some(|_, _, _| PageRequest::Back),
+            run: Some(|_, _, _| PageReply::Back),
         },
         PageKey::SCROLL,
     ]);
     const A_KEY_CLEARS_THE_NOTICE: bool = true;
 
-    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageRequest> {
+    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageReply> {
         if matches!(
             key.code,
             KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown
@@ -74,7 +74,7 @@ impl HasKeyTable for SaveAsPage {
             self.forget_what_was_checked();
         }
 
-        Some(PageRequest::Nothing)
+        Some(PageReply::Nothing)
     }
 }
 
@@ -198,7 +198,7 @@ impl PageBehaviour for SaveAsPage {
         Some(&mut self.input)
     }
 
-    fn text_edited(&mut self) -> Option<PageRequest> {
+    fn text_edited(&mut self) -> Option<PageReply> {
         self.forget_what_was_checked();
 
         None

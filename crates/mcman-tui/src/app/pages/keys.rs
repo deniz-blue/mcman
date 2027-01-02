@@ -1,6 +1,6 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::requests::PageRequest;
+use super::requests::PageReply;
 use crate::app::{commands::Shortcut, pack::KnownPack, ui::Ui};
 
 pub(crate) const ENTER: &[Shortcut] = &[Shortcut::of("enter", KeyCode::Enter)];
@@ -36,14 +36,14 @@ const DOWN: &[Shortcut] = &[Shortcut::of("↓", KeyCode::Down)];
 pub(crate) struct PageKey<Shown> {
     pub shortcuts: &'static [Shortcut],
     pub words: fn(&Shown, &KnownPack, &Ui) -> Option<&'static str>,
-    pub run: Option<fn(&mut Shown, &KnownPack, &mut Ui) -> PageRequest>,
+    pub run: Option<fn(&mut Shown, &KnownPack, &mut Ui) -> PageReply>,
 }
 
 impl<Shown> PageKey<Shown> {
     pub(crate) const BACK: Self = Self {
         shortcuts: ESCAPE,
         words: |_, _, _| Some("back"),
-        run: Some(|_, _, _| PageRequest::Back),
+        run: Some(|_, _, _| PageReply::Back),
     };
 
     pub(crate) const SCROLL: Self = Self {
@@ -62,7 +62,7 @@ impl<Shown> KeyTable<Shown> {
         pressed: KeyEvent,
         pack: &KnownPack,
         ui: &mut Ui,
-    ) -> Option<PageRequest> {
+    ) -> Option<PageReply> {
         let listed = |has_modifiers: bool| {
             self.0.iter().find(|key| {
                 key.shortcuts.iter().any(|one| {

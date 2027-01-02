@@ -46,7 +46,7 @@ pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
 pub use pick::PickPage;
 pub use preview::PreviewPage;
-pub(crate) use requests::PageRequest;
+pub(crate) use requests::PageReply;
 pub use save_as::SaveAsPage;
 pub use setting_choice::SettingChoicePage;
 pub use settings::SettingsPage;

@@ -6,7 +6,7 @@ use super::{
     behaviour::{AfterReload, DrawFromTheApp, HasKeyTable, PageBehaviour},
     help::HelpPage,
     keys::{KeyTable, PageKey, ENTER},
-    requests::PageRequest,
+    requests::PageReply,
     Page,
 };
 use crate::{
@@ -44,7 +44,7 @@ impl HasKeyTable for PreviewPage {
         PageKey {
             shortcuts: QUESTION_MARK,
             words: |_, _, _| Some("keys"),
-            run: Some(|_, _, _| PageRequest::Open(Page::Help(Box::new(HelpPage::default())))),
+            run: Some(|_, _, _| PageReply::Open(Page::Help(Box::new(HelpPage::default())))),
         },
         PageKey::BACK,
     ]);
@@ -58,7 +58,7 @@ impl PreviewPage {
             if let PreviewedFile::OnDisk(path) = &page.file {
                 ui.edit_file(path.clone());
             }
-            PageRequest::Nothing
+            PageReply::Nothing
         }),
     };
 
@@ -142,12 +142,12 @@ impl PreviewPage {
 }
 
 impl PageBehaviour for PreviewPage {
-    fn receive(&mut self) -> PageRequest {
+    fn receive(&mut self) -> PageReply {
         if let Some(content) = self.awaited.take_if_arrived() {
             self.content = Some(content);
         }
 
-        PageRequest::Nothing
+        PageReply::Nothing
     }
 
     fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {

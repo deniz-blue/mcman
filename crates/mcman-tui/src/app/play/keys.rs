@@ -6,7 +6,7 @@ use mcman_ops::play::own_files::OwnFilesAnswer;
 use crate::{
     app::{
         pack::KnownPack,
-        pages::{PageKeys, PageRequest},
+        pages::{PageKeys, PageReply},
         play::{ChoiceRow, Chooser, PlayAction, PlayFocus, PlaySession, PlayView},
         ui::Ui,
         App, HelpPage, Page, PlayPage,
@@ -15,13 +15,13 @@ use crate::{
 };
 
 impl PageKeys for PlayPage {
-    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, ui: &mut Ui) -> Option<PageReply> {
         ui.notice = None;
         match &mut self.view {
             PlayView::Choosing(chooser) => chooser.press(key),
             PlayView::Playing(session) => session.press(key),
             PlayView::Listing | PlayView::Unavailable(_) => {
-                matches!(key.code, KeyCode::Esc | KeyCode::Backspace).then_some(PageRequest::Back)
+                matches!(key.code, KeyCode::Esc | KeyCode::Backspace).then_some(PageReply::Back)
             }
         }
     }
@@ -33,17 +33,17 @@ impl PageKeys for PlayPage {
 }
 
 impl Chooser {
-    fn press(&mut self, key: KeyEvent) -> Option<PageRequest> {
+    fn press(&mut self, key: KeyEvent) -> Option<PageReply> {
         let is_unfiltered = self.filter.value().is_empty();
         match key.code {
             KeyCode::Esc if !is_unfiltered => {
                 self.filter.reset();
                 self.select_the_first_match();
             }
-            KeyCode::Esc => return Some(PageRequest::LeaveTheChooser),
-            KeyCode::Backspace if is_unfiltered => return Some(PageRequest::LeaveTheChooser),
+            KeyCode::Esc => return Some(PageReply::LeaveTheChooser),
+            KeyCode::Backspace if is_unfiltered => return Some(PageReply::LeaveTheChooser),
             KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => return None,
-            KeyCode::Enter => return Some(PageRequest::TakeTheChooserRow),
+            KeyCode::Enter => return Some(PageReply::TakeTheChooserRow),
             KeyCode::Right if matches!(self.current(), Some(ChoiceRow::OtherVersions(_))) => {
                 self.shows_others = true;
             }
@@ -55,21 +55,21 @@ impl Chooser {
             }
         }
 
-        Some(PageRequest::Nothing)
+        Some(PageReply::Nothing)
     }
 }
 
 impl PlaySession {
-    fn press(&mut self, key: KeyEvent) -> Option<PageRequest> {
+    fn press(&mut self, key: KeyEvent) -> Option<PageReply> {
         match key.code {
-            KeyCode::Esc | KeyCode::Backspace => return Some(PageRequest::Back),
+            KeyCode::Esc | KeyCode::Backspace => return Some(PageReply::Back),
             KeyCode::Char('?') => {
                 let help = Page::Help(Box::new(HelpPage::default()));
 
-                return Some(PageRequest::Open(help));
+                return Some(PageReply::Open(help));
             }
-            KeyCode::Char('K') => return Some(PageRequest::KillTheGame),
-            KeyCode::Enter => return Some(PageRequest::ActivatePlayFocus),
+            KeyCode::Char('K') => return Some(PageReply::KillTheGame),
+            KeyCode::Enter => return Some(PageReply::ActivatePlayFocus),
             KeyCode::Up | KeyCode::Down | KeyCode::Char('k' | 'j') => return None,
             KeyCode::Right | KeyCode::Char('l') => {
                 if !self.unfold(true) {
@@ -86,12 +86,12 @@ impl PlaySession {
                     self.cursor = Some(focus.clone());
                     self.toggle(&focus);
                 }
-                _ => return Some(PageRequest::ActivatePlayFocus),
+                _ => return Some(PageReply::ActivatePlayFocus),
             },
             _ => {}
         }
 
-        Some(PageRequest::Nothing)
+        Some(PageReply::Nothing)
     }
 }
 

@@ -13,7 +13,7 @@ use super::{
     behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
     destination::path_text,
     keys::{KeyTable, PageKey, ENTER_OR_SPACE},
-    requests::PageRequest,
+    requests::PageReply,
     AddChoices, SideSetting,
 };
 use crate::{
@@ -88,25 +88,25 @@ impl ConfirmPage {
         self.rows(pack).get(self.selected).copied()
     }
 
-    fn activate(&mut self, pack: &KnownPack) -> PageRequest {
+    fn activate(&mut self, pack: &KnownPack) -> PageReply {
         match self.selected_row(pack) {
             Some(ConfirmRow::Add) => self.add(),
-            Some(ConfirmRow::Into) => PageRequest::ChooseDestination,
+            Some(ConfirmRow::Into) => PageReply::ChooseDestination,
             Some(ConfirmRow::Side) => {
-                PageRequest::ChooseSideOfTheAddition(Some(SideSetting(self.side_to_add())))
+                PageReply::ChooseSideOfTheAddition(Some(SideSetting(self.side_to_add())))
             }
-            None => PageRequest::Nothing,
+            None => PageReply::Nothing,
         }
     }
 
-    fn add(&mut self) -> PageRequest {
+    fn add(&mut self) -> PageReply {
         match &self.plan {
             None => {
                 self.adds_when_planned = true;
-                PageRequest::Nothing
+                PageReply::Nothing
             }
-            Some(Err(_)) => PageRequest::Nothing,
-            Some(Ok(planned)) => PageRequest::Add {
+            Some(Err(_)) => PageReply::Nothing,
+            Some(Ok(planned)) => PageReply::Add {
                 planned: planned.clone(),
                 side: self.side,
                 addon: self.addon.clone(),
@@ -125,7 +125,7 @@ impl ConfirmPage {
         };
     }
 
-    fn take_plan(&mut self, planned: Result<PlannedAddons, String>) -> PageRequest {
+    fn take_plan(&mut self, planned: Result<PlannedAddons, String>) -> PageReply {
         if let Ok(planned) = &planned {
             self.add_choices.take_the_kind_of(planned);
         }
@@ -136,7 +136,7 @@ impl ConfirmPage {
         if was_waiting {
             self.add()
         } else {
-            PageRequest::Nothing
+            PageReply::Nothing
         }
     }
 
@@ -232,10 +232,10 @@ impl ConfirmPage {
 }
 
 impl PageBehaviour for ConfirmPage {
-    fn receive(&mut self) -> PageRequest {
+    fn receive(&mut self) -> PageReply {
         match self.awaited.take_if_arrived() {
             Some(planned) => self.take_plan(planned),
-            None => PageRequest::Nothing,
+            None => PageReply::Nothing,
         }
     }
 
@@ -273,7 +273,7 @@ impl PageBehaviour for ConfirmPage {
         crumbs.push(crumb(None, label, Go::Depth(depth)));
     }
 
-    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageReply> {
         Self::KEYS.press(self, KeyEvent::from(KeyCode::Enter), pack, ui)
     }
 

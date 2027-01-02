@@ -10,7 +10,7 @@ use tui_input::Input;
 use self::draw::SearchView;
 use super::{
     behaviour::{DrawFromTheApp, PageBehaviour},
-    requests::PageRequest,
+    requests::PageReply,
     Page, Results,
 };
 use crate::{
@@ -184,15 +184,15 @@ impl AddPage {
 }
 
 impl PageBehaviour for AddPage {
-    fn receive(&mut self) -> PageRequest {
+    fn receive(&mut self) -> PageReply {
         self.beside.receive();
         let opens_at_once =
             self.results.receive() && self.opens_the_only_result && self.results.found.len() == 1;
         if !opens_at_once {
-            return PageRequest::Nothing;
+            return PageReply::Nothing;
         }
 
-        PageRequest::OpenResult {
+        PageReply::OpenResult {
             is_without_asking: false,
         }
     }
@@ -235,12 +235,12 @@ impl PageBehaviour for AddPage {
         Some(&mut self.input)
     }
 
-    fn text_edited(&mut self) -> Option<PageRequest> {
-        Some(PageRequest::SearchAsTyped)
+    fn text_edited(&mut self) -> Option<PageReply> {
+        Some(PageReply::SearchAsTyped)
     }
 
-    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::OpenResult {
+    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageReply> {
+        Some(PageReply::OpenResult {
             is_without_asking: false,
         })
     }

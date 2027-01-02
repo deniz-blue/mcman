@@ -3,7 +3,7 @@ use ratatui::{layout::Rect, text::Span, Frame};
 use super::{
     behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
     keys::{KeyTable, PageKey, ALT_ENTER, ENTER},
-    requests::PageRequest,
+    requests::PageReply,
     Results,
 };
 use crate::{
@@ -31,7 +31,7 @@ impl HasKeyTable for ChoosePage {
         PageKey {
             shortcuts: ENTER,
             words: |page, _, _| page.results.current().map(opening_verb),
-            run: Some(|_, _, _| PageRequest::OpenResult {
+            run: Some(|_, _, _| PageReply::OpenResult {
                 is_without_asking: false,
             }),
         },
@@ -42,7 +42,7 @@ impl HasKeyTable for ChoosePage {
 
                 can_be_added_at_once(found, pack).then_some("add")
             },
-            run: Some(|_, _, _| PageRequest::OpenResult {
+            run: Some(|_, _, _| PageReply::OpenResult {
                 is_without_asking: true,
             }),
         },
@@ -51,10 +51,10 @@ impl HasKeyTable for ChoosePage {
 }
 
 impl PageBehaviour for ChoosePage {
-    fn receive(&mut self) -> PageRequest {
+    fn receive(&mut self) -> PageReply {
         self.results.receive();
 
-        PageRequest::Nothing
+        PageReply::Nothing
     }
 
     fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
@@ -89,8 +89,8 @@ impl PageBehaviour for ChoosePage {
         crumbs.push(crumb(None, self.title.clone(), Go::Depth(depth)));
     }
 
-    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::OpenResult {
+    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageReply> {
+        Some(PageReply::OpenResult {
             is_without_asking: false,
         })
     }

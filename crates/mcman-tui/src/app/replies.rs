@@ -1,5 +1,5 @@
 use crate::{
-    app::{jobs::FAILED_UNEXPECTEDLY, pages::PageRequest, App},
+    app::{jobs::FAILED_UNEXPECTEDLY, pages::PageReply, App},
     worker::Reply,
 };
 
@@ -29,7 +29,7 @@ impl App {
     }
 
     pub(super) fn receive_answers(&mut self) {
-        let mut asked_by_the_top_page = PageRequest::Nothing;
+        let mut asked_by_the_top_page = PageReply::Nothing;
         if let Some((top, below)) = self.pages.split_last_mut() {
             for page in below {
                 page.behaviour_mut().receive();

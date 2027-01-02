@@ -7,7 +7,7 @@ use crate::{
         commands::{Screen, UserCommand, COMMANDS, TREE_FOOTER_COMMANDS},
         keys::is_chorded_letter,
         pack::KnownPack,
-        pages::{PageKeys, PageRequest},
+        pages::{PageKeys, PageReply},
         ui::Ui,
         App, CommandPalette,
     },
@@ -42,21 +42,21 @@ impl TreePage {
 }
 
 impl PageKeys for TreePage {
-    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, ui: &mut Ui) -> Option<PageReply> {
         ui.notice = None;
         if CommandPalette::is_opened_by(key) {
-            return Some(PageRequest::OpenCommandPalette);
+            return Some(PageReply::OpenCommandPalette);
         }
         let puts_down =
             matches!(key.code, KeyCode::Enter | KeyCode::Char('m')) && !is_chorded_letter(key);
         if puts_down && self.held.is_some() {
-            return Some(PageRequest::OnTheTree(TreeKey::PutDown));
+            return Some(PageReply::OnTheTree(TreeKey::PutDown));
         }
         if let Some(command) = UserCommand::on_key(COMMANDS, key) {
-            return Some(PageRequest::Run(command));
+            return Some(PageReply::Run(command));
         }
         if is_chorded_letter(key) {
-            return Some(PageRequest::Nothing);
+            return Some(PageReply::Nothing);
         }
         let pressed = match key.code {
             KeyCode::Right | KeyCode::Char('l') => TreeKey::Open,
@@ -66,7 +66,7 @@ impl PageKeys for TreePage {
             code => TreeKey::Move(code),
         };
 
-        Some(PageRequest::OnTheTree(pressed))
+        Some(PageReply::OnTheTree(pressed))
     }
 
     fn footer_hints(&self, app: &App, hints: &mut Hints) {

@@ -9,7 +9,7 @@ use ratatui::{
 use super::{
     behaviour::{AfterReload, DrawFromTheApp, HasKeyTable, PageBehaviour},
     keys::{KeyTable, PageKey, ENTER_OR_SPACE},
-    requests::PageRequest,
+    requests::PageReply,
     AddChoices,
 };
 use crate::{
@@ -97,10 +97,10 @@ impl DestinationPage {
         }
     }
 
-    fn pick(&self, pack: &KnownPack) -> PageRequest {
+    fn pick(&self, pack: &KnownPack) -> PageReply {
         match Self::offered(pack, self.moving()).get(self.selected) {
-            None => PageRequest::Nothing,
-            Some(lineage) => PageRequest::DestinationPicked {
+            None => PageReply::Nothing,
+            Some(lineage) => PageReply::DestinationPicked {
                 moving: self.moving().cloned(),
                 folder: lineage.last().map(|entry| entry.id.clone()),
             },
@@ -161,7 +161,7 @@ impl PageBehaviour for DestinationPage {
         crumbs.push(crumb(None, "into", Go::Depth(depth)));
     }
 
-    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageReply> {
         Self::KEYS.press(self, KeyEvent::from(KeyCode::Enter), pack, ui)
     }
 

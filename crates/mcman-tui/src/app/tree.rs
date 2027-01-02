@@ -10,7 +10,7 @@ use crate::{
         crumbs::Crumb,
         movement::{Movable, Movement},
         pack::KnownPack,
-        pages::{DrawFromTheApp, PageBehaviour, PageRequest, PanelShows},
+        pages::{DrawFromTheApp, PageBehaviour, PageReply, PanelShows},
         ui::Ui,
         App, CursorRest,
     },
@@ -210,18 +210,18 @@ impl TreePage {
         self.filter.value().is_empty() && folders.iter().any(|id| self.folded.contains(id))
     }
 
-    fn unfold_or_step_in(&mut self, pack: &KnownPack, has_panel: bool) -> PageRequest {
+    fn unfold_or_step_in(&mut self, pack: &KnownPack, has_panel: bool) -> PageReply {
         let Some(entry) = self.current(pack) else {
-            return PageRequest::Nothing;
+            return PageReply::Nothing;
         };
         if pack.is_the_pack(&entry.id) {
             self.step(pack, 1);
         } else if !entry.holds_entries() {
             if has_panel && pack.has_its_own_page(entry) {
-                return PageRequest::OpenRow;
+                return PageReply::OpenRow;
             }
         } else if !self.is_open(entry) {
-            return PageRequest::SetOpen {
+            return PageReply::SetOpen {
                 id: entry.id.clone(),
                 open: true,
             };
@@ -229,21 +229,21 @@ impl TreePage {
             self.step(pack, 1);
         }
 
-        PageRequest::Nothing
+        PageReply::Nothing
     }
 
-    fn fold_or_step_out(&mut self, pack: &KnownPack) -> PageRequest {
+    fn fold_or_step_out(&mut self, pack: &KnownPack) -> PageReply {
         let rows = self.rows(pack);
         let Some(row) = rows.get(self.cursor) else {
-            return PageRequest::Nothing;
+            return PageReply::Nothing;
         };
         if pack.is_the_pack(&row.entry.id) {
-            return PageRequest::Nothing;
+            return PageReply::Nothing;
         }
         let id = row.entry.id.clone();
         let is_open = !row.entry.children.is_empty() && !self.folded.contains(&id);
         if is_open {
-            return PageRequest::SetOpen { id, open: false };
+            return PageReply::SetOpen { id, open: false };
         }
         let parent = row
             .parent
@@ -252,24 +252,24 @@ impl TreePage {
             self.move_to(parent);
         }
 
-        PageRequest::Nothing
+        PageReply::Nothing
     }
 
-    pub(crate) fn toggle_fold(&self, pack: &KnownPack) -> PageRequest {
+    pub(crate) fn toggle_fold(&self, pack: &KnownPack) -> PageReply {
         match self.current(pack) {
-            Some(entry) if pack.can_fold(entry) => PageRequest::SetOpen {
+            Some(entry) if pack.can_fold(entry) => PageReply::SetOpen {
                 id: entry.id.clone(),
                 open: !self.is_open(entry),
             },
-            Some(_) | None => PageRequest::Nothing,
+            Some(_) | None => PageReply::Nothing,
         }
     }
 
-    pub(crate) fn fold_or_open(&self, pack: &KnownPack) -> PageRequest {
+    pub(crate) fn fold_or_open(&self, pack: &KnownPack) -> PageReply {
         if self.current(pack).is_some_and(|entry| pack.can_fold(entry)) {
             self.toggle_fold(pack)
         } else {
-            PageRequest::OpenRow
+            PageReply::OpenRow
         }
     }
 
@@ -359,7 +359,7 @@ impl PageBehaviour for TreePage {
 
     fn add_crumbs(&self, _app: &App, _depth: usize, _crumbs: &mut Vec<Crumb>) {}
 
-    fn move_its_own_way(&mut self, movement: Movement) -> Option<PageRequest> {
+    fn move_its_own_way(&mut self, movement: Movement) -> Option<PageReply> {
         let Movement::Wheel(rows) = movement else {
             self.follows_cursor = true;
             return None;
@@ -367,7 +367,7 @@ impl PageBehaviour for TreePage {
         self.scroll = self.scroll.max(1).saturating_add_signed(rows);
         self.follows_cursor = false;
 
-        Some(PageRequest::Nothing)
+        Some(PageReply::Nothing)
     }
 
     fn panel_shows(&self) -> PanelShows {

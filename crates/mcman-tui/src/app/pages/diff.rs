@@ -7,7 +7,7 @@ use ratatui::{
 
 use super::{
     behaviour::{AfterReload, DrawFromTheApp, PageBehaviour, PageKeys},
-    requests::PageRequest,
+    requests::PageReply,
 };
 use crate::{
     app::{
@@ -30,11 +30,11 @@ pub struct DiffPage {
 }
 
 impl PageKeys for DiffPage {
-    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageReply> {
         match key.code {
-            KeyCode::Char('y') => Some(PageRequest::ConfirmSave),
-            KeyCode::Char('n') | KeyCode::Esc | KeyCode::Backspace => Some(PageRequest::Back),
-            KeyCode::Home | KeyCode::End => Some(PageRequest::Nothing),
+            KeyCode::Char('y') => Some(PageReply::ConfirmSave),
+            KeyCode::Char('n') | KeyCode::Esc | KeyCode::Backspace => Some(PageReply::Back),
+            KeyCode::Home | KeyCode::End => Some(PageReply::Nothing),
             _ => None,
         }
     }
@@ -69,7 +69,7 @@ impl PageBehaviour for DiffPage {
         AfterReload::Closes
     }
 
-    fn close(self: Box<Self>) -> Option<PageRequest> {
-        Some(PageRequest::in_app(|app| app.jobs.after_saving = None))
+    fn close(self: Box<Self>) -> Option<PageReply> {
+        Some(PageReply::in_app(|app| app.jobs.after_saving = None))
     }
 }

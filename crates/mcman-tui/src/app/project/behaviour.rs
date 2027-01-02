@@ -8,7 +8,7 @@ use crate::{
         movement::Movable,
         pack::KnownPack,
         pages::{
-            AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest as Asked, PanelShows,
+            AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageReply as Asked, PanelShows,
         },
         ui::Ui,
         App, ProjectView,

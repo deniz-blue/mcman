@@ -8,7 +8,7 @@ use crate::{
         pages::{
             behaviour::HasKeyTable,
             keys::{KeyTable, PageKey, ALT_ENTER, BACK_TAB, CONTROL_T, ENTER, ESCAPE_KEY, TAB},
-            PageRequest,
+            PageReply,
         },
         AddFocus, AddPage,
     },
@@ -34,12 +34,12 @@ impl HasKeyTable for AddPage {
         PageKey {
             shortcuts: CONTROL_T,
             words: |_, pack, _| (!pack.is_browsing()).then_some("into"),
-            run: Some(|_, _, _| PageRequest::ChooseDestination),
+            run: Some(|_, _, _| PageReply::ChooseDestination),
         },
         PageKey {
             shortcuts: ESCAPE_KEY,
             words: |_, pack, _| Some(if pack.is_browsing() { "quit" } else { "back" }),
-            run: Some(|_, _, _| PageRequest::Back),
+            run: Some(|_, _, _| PageReply::Back),
         },
         PageKey {
             shortcuts: TAB,
@@ -53,7 +53,7 @@ impl HasKeyTable for AddPage {
         },
     ]);
 
-    fn press_unlisted(&mut self, key: KeyEvent, pack: &KnownPack) -> Option<PageRequest> {
+    fn press_unlisted(&mut self, key: KeyEvent, pack: &KnownPack) -> Option<PageReply> {
         match (self.focused(), key.code) {
             (AddFocus::Types, KeyCode::Left) => self.step_source(-1),
             (AddFocus::Types, KeyCode::Right) => self.step_source(1),
@@ -79,7 +79,7 @@ impl HasKeyTable for AddPage {
             _ => return Some(self.type_into_the_field(key, pack)),
         }
 
-        Some(PageRequest::Nothing)
+        Some(PageReply::Nothing)
     }
 }
 
@@ -90,14 +90,14 @@ impl AddPage {
             .filter(|_| self.focused() != AddFocus::Types)
     }
 
-    fn enter(&mut self, is_without_asking: bool) -> PageRequest {
+    fn enter(&mut self, is_without_asking: bool) -> PageReply {
         match self.focused() {
             AddFocus::Types => {
                 self.focus = AddFocus::Input;
-                PageRequest::Nothing
+                PageReply::Nothing
             }
-            AddFocus::Input => PageRequest::SubmitSearch { is_without_asking },
-            AddFocus::Results => PageRequest::OpenResult { is_without_asking },
+            AddFocus::Input => PageReply::SubmitSearch { is_without_asking },
+            AddFocus::Results => PageReply::OpenResult { is_without_asking },
         }
     }
 
@@ -108,21 +108,21 @@ impl AddPage {
         }
     }
 
-    fn cycle_source(&mut self, pack: &KnownPack, by: isize) -> PageRequest {
+    fn cycle_source(&mut self, pack: &KnownPack, by: isize) -> PageReply {
         if pack.is_browsing() {
             let count = self.sources.len() as isize;
             self.switch_source((self.source as isize + by).rem_euclid(count) as usize);
         }
 
-        PageRequest::Nothing
+        PageReply::Nothing
     }
 
-    fn type_into_the_field(&mut self, key: KeyEvent, pack: &KnownPack) -> PageRequest {
+    fn type_into_the_field(&mut self, key: KeyEvent, pack: &KnownPack) -> PageReply {
         if key.code == KeyCode::Backspace && self.input.value().is_empty() {
             return if pack.is_browsing() {
-                PageRequest::Nothing
+                PageReply::Nothing
             } else {
-                PageRequest::Back
+                PageReply::Back
             };
         }
         if matches!(
@@ -134,9 +134,9 @@ impl AddPage {
         let changed = self.input.handle_event(&Event::Key(key));
 
         if changed.is_some_and(|changed| changed.value) {
-            PageRequest::SearchAsTyped
+            PageReply::SearchAsTyped
         } else {
-            PageRequest::Nothing
+            PageReply::Nothing
         }
     }
 }
