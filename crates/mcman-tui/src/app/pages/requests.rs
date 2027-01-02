@@ -46,6 +46,7 @@ pub(crate) enum PageRequest {
     ChooseSideOfTheAddition(Option<SideSetting>),
     OnTheTree(TreeKey),
     Run(&'static UserCommand),
+    BackAndRun(&'static UserCommand),
     OpenCommandPalette,
     OpenRow,
     SetOpen {
@@ -122,6 +123,10 @@ impl App {
             }
             PageRequest::OnTheTree(key) => self.press_on_the_tree(key),
             PageRequest::Run(command) => command.run_if_allowed(self),
+            PageRequest::BackAndRun(command) => {
+                self.back();
+                command.run_if_allowed(self);
+            }
             PageRequest::OpenCommandPalette => self.open_command_palette(),
             PageRequest::OpenRow => self.open_row(),
             PageRequest::SetOpen { id, open } => self.set_open(&id, open),

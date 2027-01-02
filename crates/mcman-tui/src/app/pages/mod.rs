@@ -31,7 +31,7 @@ pub use add::{AddFocus, AddPage};
 pub use add_menu::AddMenu;
 pub(crate) use add_menu::MenuChoice;
 pub(crate) use behaviour::{
-    AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PanelShows, Popup,
+    AfterReload, DrawFromTheApp, HasKeyTable, PageBehaviour, PageKeys, PanelShows, Popup,
 };
 pub use choose::ChoosePage;
 pub use confirm::ConfirmPage;
@@ -41,6 +41,7 @@ pub use details::DetailsPage;
 pub use diff::DiffPage;
 pub use findings::FindingsPage;
 pub use help::HelpPage;
+pub(crate) use keys::{KeyTable, PageKey, ENTER, ESCAPE_KEY};
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
 pub use pick::PickPage;

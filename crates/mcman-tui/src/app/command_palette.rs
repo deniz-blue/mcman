@@ -1,9 +1,9 @@
 use ratatui::{
-    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+    crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers},
     layout::Rect,
     Frame,
 };
-use tui_input::Input;
+use tui_input::{backend::crossterm::EventHandler, Input};
 
 use crate::{
     app::{
@@ -11,11 +11,14 @@ use crate::{
         crumbs::Crumb,
         movement::Movable,
         pack::KnownPack,
-        pages::{DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, PanelShows, Popup},
+        pages::{
+            DrawFromTheApp, HasKeyTable, KeyTable, PageBehaviour, PageKey, PageRequest, PanelShows,
+            Popup, ENTER, ESCAPE_KEY,
+        },
         ui::Ui,
         App, Page,
     },
-    view::{command_palette, footer::Hints, tree_layout},
+    view::{command_palette, tree_layout},
 };
 
 const OPENED_BY: [Shortcut; 2] = [
@@ -43,6 +46,14 @@ impl CommandPalette {
             .copied()
             .collect()
     }
+
+    fn run_chosen(&self) -> PageRequest {
+        self.shown()
+            .get(self.selected)
+            .map_or(PageRequest::Nothing, |command| {
+                PageRequest::BackAndRun(command)
+            })
+    }
 }
 
 impl App {
@@ -65,46 +76,35 @@ impl App {
             _ => None,
         }
     }
-
-    fn run_chosen_command(&mut self) {
-        let chosen = self
-            .command_palette()
-            .and_then(|palette| palette.shown().get(palette.selected).copied());
-
-        if let Some(command) = chosen {
-            self.back();
-            command.run_if_allowed(self);
-        }
-    }
-
-    fn on_command_palette_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Esc => self.back(),
-            KeyCode::Backspace
-                if self
-                    .command_palette()
-                    .is_some_and(|palette| palette.input.value().is_empty()) =>
-            {
-                self.back();
-            }
-            KeyCode::Enter => self.run_chosen_command(),
-            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
-                self.move_by_key(key.code);
-            }
-            _ => self.type_into_focused_input(key),
-        }
-    }
 }
 
-impl PageKeys for CommandPalette {
-    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::in_app(move |app| {
-            app.on_command_palette_key(key)
-        }))
-    }
+impl HasKeyTable for CommandPalette {
+    const KEYS: KeyTable<Self> = KeyTable(&[
+        PageKey {
+            shortcuts: ENTER,
+            words: |_, _, _| Some("run"),
+            run: Some(|palette, _, _| palette.run_chosen()),
+        },
+        PageKey {
+            shortcuts: ESCAPE_KEY,
+            words: |_, _, _| Some("close"),
+            run: Some(|_, _, _| PageRequest::Back),
+        },
+    ]);
 
-    fn footer_hints(&self, _app: &App, hints: &mut Hints) {
-        hints.enter_and_esc("run", "close");
+    fn press_unlisted(&mut self, key: KeyEvent, _pack: &KnownPack) -> Option<PageRequest> {
+        match key.code {
+            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => None,
+            KeyCode::Backspace if self.input.value().is_empty() => Some(PageRequest::Back),
+            _ => {
+                let changed = self.input.handle_event(&Event::Key(key));
+                if changed.is_some_and(|changed| changed.value) {
+                    self.selected = 0;
+                }
+
+                Some(PageRequest::Nothing)
+            }
+        }
     }
 }
 
@@ -141,7 +141,7 @@ impl PageBehaviour for CommandPalette {
     }
 
     fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::in_app(App::run_chosen_command))
+        Some(self.run_chosen())
     }
 
     fn rows_per_notch(&self) -> isize {
