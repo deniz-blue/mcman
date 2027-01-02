@@ -439,13 +439,13 @@ impl PackDocument for InstanceDocument {
                 self.remove(id)?;
                 None
             }
-            Edit::SetVersion { id, release } => Some(self.set_version(id, release)?),
+            Edit::ChangeVersion { id, change } => {
+                Some(self.set_version(id, change.plain_update()?)?)
+            }
             Edit::Move { .. }
             | Edit::SetSide { .. }
             | Edit::AddNode { .. }
-            | Edit::SetField { .. }
-            | Edit::ClearVersion { .. }
-            | Edit::Pin { .. } => return Err(EditError::Unsupported),
+            | Edit::SetField { .. } => return Err(EditError::Unsupported),
         })
     }
 

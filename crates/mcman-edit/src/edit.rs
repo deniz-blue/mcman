@@ -45,6 +45,22 @@ pub struct Addition {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VersionChange {
+    Update(ProjectVersion),
+    Pin(ProjectVersion),
+    Unpin,
+}
+
+impl VersionChange {
+    pub fn plain_update(&self) -> Result<&ProjectVersion, EditError> {
+        match self {
+            Self::Update(version) => Ok(version),
+            Self::Pin(_) | Self::Unpin => Err(EditError::Unsupported),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
     Add {
         place: InsertionPoint,
@@ -66,16 +82,9 @@ pub enum Edit {
         id: EntryId,
         side: Option<Side>,
     },
-    SetVersion {
+    ChangeVersion {
         id: EntryId,
-        release: ProjectVersion,
-    },
-    ClearVersion {
-        id: EntryId,
-    },
-    Pin {
-        id: EntryId,
-        release: ProjectVersion,
+        change: VersionChange,
     },
     SetField {
         id: EntryId,
@@ -89,9 +98,7 @@ impl Edit {
         match self {
             Self::Move { id, .. }
             | Self::SetSide { id, .. }
-            | Self::SetVersion { id, .. }
-            | Self::ClearVersion { id }
-            | Self::Pin { id, .. }
+            | Self::ChangeVersion { id, .. }
             | Self::SetField { id, .. } => Some(id),
             Self::Add { .. } | Self::AddNode { .. } | Self::Remove { .. } => None,
         }

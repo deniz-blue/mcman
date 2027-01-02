@@ -14,7 +14,7 @@ use crate::{
         draft::{end_of, ManifestDraft},
         nodes, use_node, KdlPack,
     },
-    Edit, EditError, Entry, EntryId, InsertionPoint, ProjectVersion,
+    Edit, EditError, Entry, EntryId, InsertionPoint, ProjectVersion, VersionChange,
 };
 
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
@@ -46,18 +46,20 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
             draft.set_field(id, name, value.clone())?;
             Some(id.clone())
         }
-        Edit::ClearVersion { id } => {
-            updated.remove(&write_version(&mut draft, id, None)?);
-            Some(id.clone())
-        }
-        Edit::Pin { id, release } => {
-            let version = Some(release.id.as_str());
-            updated.remove(&write_version(&mut draft, id, version)?);
-            Some(id.clone())
-        }
-        Edit::SetVersion { id, release } => {
-            if let Some(name) = rewrite_pin(&mut draft, id, release)? {
-                updated.insert(name, release.number.clone());
+        Edit::ChangeVersion { id, change } => {
+            match change {
+                VersionChange::Update(version) => {
+                    if let Some(name) = rewrite_pin(&mut draft, id, version)? {
+                        updated.insert(name, version.number.clone());
+                    }
+                }
+                VersionChange::Pin(version) => {
+                    let written = Some(version.id.as_str());
+                    updated.remove(&write_version(&mut draft, id, written)?);
+                }
+                VersionChange::Unpin => {
+                    updated.remove(&write_version(&mut draft, id, None)?);
+                }
             }
             Some(id.clone())
         }

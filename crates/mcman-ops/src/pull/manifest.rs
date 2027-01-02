@@ -1,5 +1,6 @@
 use mcman_edit::{
     kdl::KdlPack, Addition, Edit, Entry, EntryId, InsertionPoint, PackDocument, ProjectVersion,
+    VersionChange,
 };
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{Addon, AddonMeta};
@@ -154,12 +155,12 @@ pub fn set_version(pack: &mut KdlPack, id: EntryId, release: &ProjectVersion) ->
         .ok_or_else(|| miette!("the line to change is no longer in the manifest"))?
         .is_pinned();
     let release = release.clone();
-    let edit = if is_pinned {
-        Edit::SetVersion { id, release }
+    let change = if is_pinned {
+        VersionChange::Update(release)
     } else {
-        Edit::Pin { id, release }
+        VersionChange::Pin(release)
     };
-    apply(pack, &edit)?;
+    apply(pack, &Edit::ChangeVersion { id, change })?;
 
     Ok(())
 }

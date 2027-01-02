@@ -292,8 +292,8 @@ impl PackDocument for CurseForgeDocument {
                 self.remove(id)?;
                 None
             }
-            Edit::SetVersion { id, release } => {
-                self.set_version(id, release)?;
+            Edit::ChangeVersion { id, change } => {
+                self.set_version(id, change.plain_update()?)?;
                 Some(id.clone())
             }
             Edit::SetField { id, name, value } if *id == EntryId::of_the_pack() => {
@@ -309,9 +309,7 @@ impl PackDocument for CurseForgeDocument {
             Edit::AddNode { .. }
             | Edit::Move { .. }
             | Edit::SetSide { .. }
-            | Edit::SetField { .. }
-            | Edit::ClearVersion { .. }
-            | Edit::Pin { .. } => return Err(EditError::Unsupported),
+            | Edit::SetField { .. } => return Err(EditError::Unsupported),
         })
     }
 

@@ -23,6 +23,7 @@ use crate::{
     },
     Actions, Addition, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents,
     FileRewrite, InsertionPoint, Item, Listing, PackDocument, PackHeader, ProjectVersion,
+    VersionChange,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -584,17 +585,15 @@ impl PackDocument for PackweaveDocument {
                 self.set_side(id, side.ok_or(EditError::Unsupported)?)?;
                 Some(id.clone())
             }
-            Edit::SetVersion { id, release } => {
-                self.set_version(id, release)?;
-                Some(id.clone())
-            }
-            Edit::Pin { id, release } => {
-                self.set_version(id, release)?;
-                self.set_pinned(id, true)?;
-                Some(id.clone())
-            }
-            Edit::ClearVersion { id } => {
-                self.set_pinned(id, false)?;
+            Edit::ChangeVersion { id, change } => {
+                match change {
+                    VersionChange::Update(version) => self.set_version(id, version)?,
+                    VersionChange::Pin(version) => {
+                        self.set_version(id, version)?;
+                        self.set_pinned(id, true)?;
+                    }
+                    VersionChange::Unpin => self.set_pinned(id, false)?,
+                }
                 Some(id.clone())
             }
             Edit::SetField { id, name, value } if *id == EntryId::of_the_pack() => {

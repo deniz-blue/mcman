@@ -3,7 +3,9 @@ use std::{
     path::Path,
 };
 
-use mcman_edit::{kdl::KdlPack, Edit, EditError, Entry, EntryId, PackDocument, ProjectVersion};
+use mcman_edit::{
+    kdl::KdlPack, Edit, EditError, Entry, EntryId, PackDocument, ProjectVersion, VersionChange,
+};
 use mcman_kdl::DecodeError;
 use mcman_model::addons::AddonMeta;
 
@@ -185,7 +187,10 @@ impl App {
         }
         let edits = updates
             .into_iter()
-            .map(|(id, release)| Edit::SetVersion { id, release });
+            .map(|(id, release)| Edit::ChangeVersion {
+                id,
+                change: VersionChange::Update(release),
+            });
         self.ui.notice = None;
         let changed = self.edit_all(edits);
         if self.ui.notice.is_none() {

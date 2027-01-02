@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use mcman_edit::{addon_name, Edit, Entry, EntryId, InsertionPoint, PackDocument};
+use mcman_edit::{addon_name, Edit, Entry, EntryId, InsertionPoint, PackDocument, VersionChange};
 use mcman_editing::{additions::plan_addition, providers::modrinth::release_taken};
 use mcman_kdl_lsp::{Document, QuickFix};
 use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
@@ -41,9 +41,9 @@ fn action(entries: &PackEntries, title: String, edits: Vec<Edit>) -> Option<Quic
 fn update(entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
     let release = entries.update_for(entry)?.clone();
     let title = format!("Update {} to {}", entry.name, release.number);
-    let edit = Edit::SetVersion {
+    let edit = Edit::ChangeVersion {
         id: entry.id.clone(),
-        release,
+        change: VersionChange::Update(release),
     };
 
     action(entries, title, vec![edit])
@@ -54,9 +54,9 @@ fn update_all(entries: &PackEntries) -> Option<QuickFix> {
         .all()
         .into_iter()
         .filter_map(|entry| {
-            Some(Edit::SetVersion {
+            Some(Edit::ChangeVersion {
                 id: entry.id.clone(),
-                release: entries.update_for(entry)?.clone(),
+                change: VersionChange::Update(entries.update_for(entry)?.clone()),
             })
         })
         .collect();
@@ -88,9 +88,9 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
     .await
     .ok()??;
     let title = format!("Pin {} to {}", entry.name, found.version.number);
-    let edit = Edit::Pin {
+    let edit = Edit::ChangeVersion {
         id: entry.id.clone(),
-        release: found.version,
+        change: VersionChange::Pin(found.version),
     };
 
     action(entries, title, vec![edit])
@@ -100,8 +100,9 @@ fn unpin(entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
     if !entry.is_pinned() {
         return None;
     }
-    let edit = Edit::ClearVersion {
+    let edit = Edit::ChangeVersion {
         id: entry.id.clone(),
+        change: VersionChange::Unpin,
     };
 
     action(entries, format!("Unpin {}", entry.name), vec![edit])

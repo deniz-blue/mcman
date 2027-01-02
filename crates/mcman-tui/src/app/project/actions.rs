@@ -1,4 +1,4 @@
-use mcman_edit::{Edit, ProjectVersion};
+use mcman_edit::{Edit, ProjectVersion, VersionChange};
 use mcman_editing::find::NextStep;
 use mcman_model::addons::AddonSource;
 
@@ -82,16 +82,15 @@ impl App {
             return;
         };
         match view.entry_shown(&self.pack) {
-            Some(entry) if self.pack.document.actions(&entry).update => {
-                self.edit(&Edit::SetVersion {
-                    id: entry.id,
-                    release,
-                });
-            }
             Some(entry) => {
-                self.edit(&Edit::Pin {
+                let change = if self.pack.document.actions(&entry).update {
+                    VersionChange::Update(release)
+                } else {
+                    VersionChange::Pin(release)
+                };
+                self.edit(&Edit::ChangeVersion {
                     id: entry.id,
-                    release,
+                    change,
                 });
             }
             None => self.add_project(Some(release)),

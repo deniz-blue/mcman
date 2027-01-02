@@ -3,7 +3,7 @@ use crate::{
     files::FilesByPath,
     modpack::joined,
     packwiz::{index, metafile, PackwizFolderPack, METAFILE_SUFFIX},
-    Addition, Edit, EditError, EntryId, FileContents, InsertionPoint,
+    Addition, Edit, EditError, EntryId, FileContents, InsertionPoint, VersionChange,
 };
 use mcman_model::addons::AddonSource;
 
@@ -22,23 +22,19 @@ pub fn apply(pack: &mut PackwizFolderPack, edit: &Edit) -> Result<Option<EntryId
             files.insert(id.0.clone(), FileContents::Text(text));
             Some(id.clone())
         }
-        Edit::SetVersion { id, release } => {
-            let text = metafile::with_release(pack_text(pack, id)?, release)?;
-            files.insert(id.0.clone(), FileContents::Text(text));
-            Some(id.clone())
-        }
-        Edit::Pin { id, release } => {
-            let held = metafile::with_release(pack_text(pack, id)?, release)?;
-            let text = metafile::with_pin(&held)?;
+        Edit::ChangeVersion { id, change } => {
+            let text = pack_text(pack, id)?;
+            let text = match change {
+                VersionChange::Update(version) => metafile::with_release(text, version)?,
+                VersionChange::Pin(version) => {
+                    metafile::with_pin(&metafile::with_release(text, version)?)?
+                }
+                VersionChange::Unpin => metafile::without_pin(text)?,
+            };
             files.insert(id.0.clone(), FileContents::Text(text));
             Some(id.clone())
         }
         Edit::AddNode { .. } | Edit::SetField { .. } => return Err(EditError::Unsupported),
-        Edit::ClearVersion { id } => {
-            let text = metafile::without_pin(pack_text(pack, id)?)?;
-            files.insert(id.0.clone(), FileContents::Text(text));
-            Some(id.clone())
-        }
     };
 
     if files != pack.files.current {

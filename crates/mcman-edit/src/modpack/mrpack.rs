@@ -433,7 +433,9 @@ impl PackDocument for MrpackDocument {
                 self.set_side(id, side.ok_or(EditError::Unsupported)?)?;
                 Some(id.clone())
             }
-            Edit::SetVersion { id, release } => Some(self.set_version(id, release)?),
+            Edit::ChangeVersion { id, change } => {
+                Some(self.set_version(id, change.plain_update()?)?)
+            }
             Edit::SetField { id, name, value } if *id == EntryId::of_the_pack() => {
                 set_pack_field(
                     &mut self.files.current,
@@ -444,10 +446,7 @@ impl PackDocument for MrpackDocument {
                 )?;
                 Some(id.clone())
             }
-            Edit::AddNode { .. }
-            | Edit::SetField { .. }
-            | Edit::ClearVersion { .. }
-            | Edit::Pin { .. } => return Err(EditError::Unsupported),
+            Edit::AddNode { .. } | Edit::SetField { .. } => return Err(EditError::Unsupported),
         })
     }
 
