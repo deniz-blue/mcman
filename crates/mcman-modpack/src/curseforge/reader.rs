@@ -55,7 +55,7 @@ impl<R: Read + Seek> CurseForgeReader<R> {
     pub fn override_entries(
         &mut self,
     ) -> Result<Vec<CurseForgeOverrideEntry>, CurseForgePackError> {
-        let folder = format!("{}/", self.manifest.overrides.trim_end_matches('/'));
+        let folder = format!("{}/", RelativePath::parse(&self.manifest.overrides)?);
         let mut entries = Vec::new();
 
         for index in 0..self.archive.len() {
