@@ -8,26 +8,23 @@ use tui_input::Input;
 
 pub(crate) use inside::contents_summary;
 pub(crate) use keys::OVERWRITE_PROPERTY;
-use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
+use ratatui::{layout::Rect, Frame};
 pub(crate) use reached::entries_by_id;
 pub(crate) use rows::{version_is_picked_from_a_list, PageRow};
 
 use crate::{
     app::{
-        commands::{Screen, ENTRY_PAGE_FOOTER_COMMANDS},
+        commands::Screen,
         crumbs::{crumb, Crumb, Go},
         looked_up::Lookup,
         movement::{Movable, Movement},
         pack::KnownPack,
-        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, PanelShows},
+        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageRequest, PanelShows},
         ui::Ui,
         App, Page,
     },
     hits::ClickTarget,
-    view::{
-        entry_page,
-        footer::{command_hints, Hints},
-    },
+    view::entry_page,
 };
 
 pub struct Typing {
@@ -110,25 +107,6 @@ impl App {
         if let Some(position) = rows.iter().position(is_wanted) {
             self.select(position);
         }
-    }
-}
-
-impl PageKeys for EntryPage {
-    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
-        ui.notice = None;
-
-        Some(PageRequest::in_app(move |app| app.on_entry_page_key(key)))
-    }
-
-    fn footer_hints(&self, app: &App, hints: &mut Hints) {
-        if self.typing.is_some() {
-            return hints.enter_and_esc("set", "cancel");
-        }
-        if let Some(entry) = app.pack.entry_by_id(&self.id) {
-            let screen = Screen::EntryPage(&entry);
-            command_hints(app, screen, &ENTRY_PAGE_FOOTER_COMMANDS, hints);
-        }
-        hints.back();
     }
 }
 

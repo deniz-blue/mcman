@@ -6,7 +6,11 @@ use ratatui::crossterm::event::KeyEvent;
 
 use super::{AddChoices, MenuChoice, Page, SideOf, SideSetting};
 use crate::{
-    app::{commands::UserCommand, tree::TreeKey, App},
+    app::{
+        commands::{Screen, UserCommand},
+        tree::TreeKey,
+        App,
+    },
     settings::Setting,
 };
 
@@ -47,6 +51,13 @@ pub(crate) enum PageRequest {
     OnTheTree(TreeKey),
     Run(&'static UserCommand),
     BackAndRun(&'static UserCommand),
+    RunOnTheOpenedEntry(&'static UserCommand),
+    ActOnEntryPageRow(usize),
+    SetField {
+        entry: EntryId,
+        field: String,
+        value: Option<KdlValue>,
+    },
     OpenCommandPalette,
     OpenRow,
     SetOpen {
@@ -126,6 +137,25 @@ impl App {
             PageRequest::BackAndRun(command) => {
                 self.back();
                 command.run_if_allowed(self);
+            }
+            PageRequest::RunOnTheOpenedEntry(command) => {
+                if let Some(entry) = self.entry_on_page() {
+                    command.run(self, Screen::EntryPage(&entry));
+                }
+            }
+            PageRequest::ActOnEntryPageRow(index) => {
+                if let Some(entry) = self.entry_on_page() {
+                    self.act_on_page_row(&entry, index);
+                }
+            }
+            PageRequest::SetField {
+                entry,
+                field,
+                value,
+            } => {
+                if let Some(entry) = self.pack.entry_by_id(&entry) {
+                    self.set_field(&entry, field, value);
+                }
             }
             PageRequest::OpenCommandPalette => self.open_command_palette(),
             PageRequest::OpenRow => self.open_row(),
