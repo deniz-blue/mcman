@@ -1,5 +1,5 @@
 use crate::{
-    app::{pages::PageRequest, App},
+    app::{jobs::FAILED_UNEXPECTEDLY, pages::PageRequest, App},
     worker::Reply,
 };
 
@@ -16,7 +16,7 @@ impl App {
                     session.forget_what_was_asked_for();
                 }
                 self.ui.complain(format!(
-                    "that failed unexpectedly, your changes are still here: {message}"
+                    "{FAILED_UNEXPECTEDLY}, your changes are still here: {message}"
                 ));
             }
         }

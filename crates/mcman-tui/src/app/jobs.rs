@@ -6,7 +6,10 @@ use mcman_editing::{
 use mcman_model::addons::AddonSource;
 use mcman_resolve::context::AppContext;
 use ratatui_image::sliced::SlicedProtocol;
-use tokio::{sync::oneshot, task::spawn_blocking};
+use tokio::{
+    sync::oneshot::{self, error::TryRecvError},
+    task::spawn_blocking,
+};
 
 use crate::{
     app::{pages::AddChoices, AfterSaving, App, ProjectView},
@@ -14,6 +17,8 @@ use crate::{
     pictures::{Painter, PictureKey, Pictures},
     worker::{message, Reply, WorkerRequest},
 };
+
+pub(crate) const FAILED_UNEXPECTEDLY: &str = "that failed unexpectedly";
 
 pub(crate) struct Awaited<T>(Option<oneshot::Receiver<T>>);
 
@@ -27,9 +32,15 @@ impl<T> Awaited<T> {
     pub(crate) fn is_waiting(&self) -> bool {
         self.0.is_some()
     }
+}
 
-    pub(crate) fn take_if_arrived(&mut self) -> Option<T> {
-        let arrived = self.0.as_mut()?.try_recv().ok()?;
+impl<T> Awaited<Result<T, String>> {
+    pub(crate) fn take_if_arrived(&mut self) -> Option<Result<T, String>> {
+        let arrived = match self.0.as_mut()?.try_recv() {
+            Ok(arrived) => arrived,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Closed) => Err(FAILED_UNEXPECTEDLY.to_owned()),
+        };
         self.0 = None;
 
         Some(arrived)
