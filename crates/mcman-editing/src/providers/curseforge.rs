@@ -13,7 +13,10 @@ use mcman_model::{
     project_kind::ProjectKind,
     version::exact_version,
 };
-use mcman_resolve::{addon::curseforge::class_of, context::AppContext};
+use mcman_resolve::{
+    addon::curseforge::{checksums_of, class_of},
+    context::AppContext,
+};
 use mcman_types::ModLoader;
 use miette::{miette, IntoDiagnostic, Result};
 use url::Url;
@@ -240,7 +243,7 @@ fn releases(
                 version: ProjectVersion {
                     id: file.id.to_string(),
                     number: file.name().to_owned(),
-                    file: File::offered(&file.file_name, file.download_url.clone()),
+                    file: offered_file(file),
                 },
                 date: day_of(&file.file_date),
                 channel: Some(file.release_type.try_into().unwrap_or(ListedChannel::Alpha)),
@@ -252,6 +255,16 @@ fn releases(
             }
         })
         .collect()
+}
+
+fn offered_file(file: &CurseForgeFile) -> Option<File> {
+    let offered = File::offered(&file.file_name, file.download_url.clone())?;
+
+    Some(File {
+        checksums: checksums_of(file).ok()?,
+        size: Some(file.file_length),
+        ..offered
+    })
 }
 
 fn minecraft_versions_of(file: &CurseForgeFile) -> Vec<String> {

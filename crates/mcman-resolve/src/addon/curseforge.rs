@@ -218,18 +218,22 @@ impl<'a> CurseForgeLookup<'a> {
 
     fn download_of(&self, file: &CurseForgeFile) -> Result<DownloadAddon, ProviderError> {
         let url = download_url_of(file, &self.project.slug)?;
-        let checksums = file
-            .sha1()
-            .map(|digest| Checksums::new(ChecksumAlgorithm::Sha1, digest.to_owned()))
-            .transpose()?;
 
         Ok(DownloadAddon {
             url,
             path: RelativePath::parse(&file.file_name)?,
-            checksums,
+            checksums: checksums_of(file)?,
             size: Some(file.file_length),
         })
     }
+}
+
+pub fn checksums_of(file: &CurseForgeFile) -> Result<Option<Checksums>, ProviderError> {
+    let sha1 = file
+        .sha1()
+        .map(|digest| Checksums::new(ChecksumAlgorithm::Sha1, digest.to_owned()));
+
+    Ok(sha1.transpose()?)
 }
 
 pub fn release_type_of(channel: Channel) -> CurseForgeReleaseType {
