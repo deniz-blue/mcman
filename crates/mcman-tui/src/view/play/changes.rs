@@ -32,7 +32,7 @@ fn kind_of_the_mod(app: &App, change: &Change) -> Option<AddonKind> {
     }
     match &change.action {
         PullAction::Add(added) | PullAction::Replace { with: added, .. } => {
-            Some(added.source.kind())
+            Some(added.addon.source.kind())
         }
         PullAction::SetVersion { entry, .. } | PullAction::Remove { entry, .. } => {
             Entry::addon_named(&app.pack.entries, &entry.name)?.addon_kind()

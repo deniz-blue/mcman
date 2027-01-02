@@ -99,7 +99,7 @@ impl TargetInProject<'_> {
             added,
         );
 
-        added.side.filter(|side| *side != given)
+        added.addon.meta.side.filter(|side| *side != given)
     }
 
     pub async fn unused_folder(&self, listed: &RelativePath) -> Result<Option<PathBuf>> {

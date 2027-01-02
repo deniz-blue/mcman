@@ -219,7 +219,7 @@ impl ChangedJar {
         let title = self.jar.title().map(str::to_owned);
         let new_version = self.jar.version().map(str::to_owned);
         let mut added = self.into_new_use(cache, target, next, None).await?;
-        added.side = side;
+        added.addon.meta.side = side;
         added.written_side = target.written_side(&added);
         let is_conflict = added.copy.as_ref().is_some_and(ProjectCopy::overwrites);
 

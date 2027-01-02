@@ -27,7 +27,7 @@ pub(super) fn one_file_per_path(
     let (mut included, mut declared): (Vec<_>, Vec<_>) = files.into_iter().partition(is_included);
     if writes_metafiles {
         for files in [&mut included, &mut declared] {
-            files.sort_by_key(|file| file.side != Side::Both);
+            files.sort_by_key(|file| file.meta.side() != Side::Both);
         }
     }
     let mut merged = MergedFiles {
@@ -57,13 +57,16 @@ impl MergedFiles {
             let Some(side) = self.side_not_replaced(&file) else {
                 return Ok(());
             };
-            file.side = side;
+            file.meta.side = Some(side);
         }
 
         let conflicting = self
             .sharing_path(&file.path)
             .map(|index| &self.files[index])
-            .find(|held| !self.mergeable(held, &file) && self.sides_collide(held.side, file.side));
+            .find(|held| {
+                !self.mergeable(held, &file)
+                    && self.sides_collide(held.meta.side(), file.meta.side())
+            });
         if let Some(held) = conflicting {
             return Err(TwoFilesAtOnePath::between(held, &file));
         }
@@ -85,7 +88,7 @@ impl MergedFiles {
     }
 
     fn mergeable(&self, held: &TargetFile, added: &TargetFile) -> bool {
-        let overwrite_agrees = match (held.overwrite, added.overwrite) {
+        let overwrite_agrees = match (held.meta.overwrite, added.meta.overwrite) {
             (Some(held), Some(added)) => held == added,
             _ => true,
         };
@@ -97,8 +100,8 @@ impl MergedFiles {
 
     fn needs_two_metafiles(&self, first: &TargetFile, second: &TargetFile) -> bool {
         self.writes_metafiles
-            && !first.side.overlaps(second.side)
-            && (first.metafile.is_some() || second.metafile.is_some())
+            && !first.meta.side().overlaps(second.meta.side())
+            && (first.meta.metafile.is_some() || second.meta.metafile.is_some())
             && first.metafile_name(None) != second.metafile_name(None)
     }
 
@@ -110,8 +113,8 @@ impl MergedFiles {
         self.sharing_path(&included.path)
             .map(|index| &self.files[index])
             .filter(|held| !is_included(held) && !self.mergeable(held, included))
-            .try_fold(included.side, |side, held| {
-                self.side_without(side, held.side)
+            .try_fold(included.meta.side(), |side, held| {
+                self.side_without(side, held.meta.side())
             })
     }
 
@@ -137,18 +140,22 @@ fn is_included(file: &TargetFile) -> bool {
 }
 
 fn absorb(held: &mut TargetFile, added: &TargetFile) {
-    held.overwrite = held.overwrite.or(added.overwrite);
-    held.name = held.name.take().or_else(|| added.name.clone());
-    held.metafile = held.metafile.take().or_else(|| added.metafile.clone());
-    held.optional = held.optional.take().filter(|_| added.optional.is_some());
-    if held.side != added.side {
-        held.side = Side::Both;
+    let meta = &mut held.meta;
+    meta.overwrite = meta.overwrite.or(added.meta.overwrite);
+    meta.name = meta.name.take().or_else(|| added.meta.name.clone());
+    meta.metafile = meta.metafile.take().or_else(|| added.meta.metafile.clone());
+    meta.optional = meta
+        .optional
+        .take()
+        .filter(|_| added.meta.optional.is_some());
+    if meta.side() != added.meta.side() {
+        meta.side = Some(Side::Both);
     }
 }
 
 impl TwoFilesAtOnePath {
     fn between(first: &TargetFile, second: &TargetFile) -> Self {
-        let help = if !first.side.overlaps(second.side) {
+        let help = if !first.meta.side().overlaps(second.meta.side()) {
             "This target gets both sides in one folder. Use `type=server` or `type=client`."
         } else if is_included(first) && is_included(second) {
             "Add a `use` for this path to say which file you want."

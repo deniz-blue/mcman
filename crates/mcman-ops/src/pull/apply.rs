@@ -128,9 +128,9 @@ fn edited_manifest(project: &Project, found: &FolderChanges, taken: &[Change]) -
     for (id, action) in rewrites {
         match action {
             PullAction::SetVersion { release, .. } => set_version(&mut pack, id, release)?,
-            PullAction::Replace { with, .. } => {
-                pack.replace_source(&id, &with.source).into_diagnostic()?
-            }
+            PullAction::Replace { with, .. } => pack
+                .replace_source(&id, &with.addon.source)
+                .into_diagnostic()?,
             PullAction::Remove { .. } => {
                 pack.apply(&Edit::Remove { id }).into_diagnostic()?;
             }

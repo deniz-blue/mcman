@@ -65,7 +65,9 @@ impl MrpackExport<'_> {
                 let index_entry = self.index_entry(file, download).await?;
                 self.downloads.push(index_entry);
             }
-            None => self.overrides.push((file.cached_at_path()?, file.side)),
+            None => self
+                .overrides
+                .push((file.cached_at_path()?, file.meta.side())),
         }
 
         Ok(())
@@ -95,7 +97,7 @@ impl MrpackExport<'_> {
         };
 
         Ok(MrpackFile {
-            env: MrpackEnv::limited_to(file.side),
+            env: MrpackEnv::limited_to(file.meta.side()),
             ..MrpackFile::new(file.path.clone(), download.url.clone(), hashes, size)
         })
     }

@@ -28,7 +28,7 @@ pub async fn export(
     let mut blobs = HashSet::new();
 
     for file in files {
-        if file.overwrite == Some(false) {
+        if file.meta.overwrite == Some(false) {
             bail!(
                 "{} has `meta:overwrite=#false`, but unsup has no way to say that",
                 file.declared_by
@@ -59,7 +59,7 @@ pub async fn export(
             hash,
             size: cached.object.size,
             url,
-            envs: UnsupEnv::of_side(file.side),
+            envs: UnsupEnv::of_side(file.meta.side()),
         });
     }
 

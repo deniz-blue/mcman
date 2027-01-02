@@ -3,7 +3,6 @@ use mcman_edit::{
     VersionChange,
 };
 use mcman_io::relative_path::RelativePath;
-use mcman_model::addons::{Addon, AddonMeta};
 use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result, SourceSpan};
 
@@ -95,7 +94,7 @@ impl ManifestLayout {
         target_side: Side,
         new: &NewUse,
     ) -> Side {
-        let place = match self.dir_line(target, &new.directory, new.side, target_side) {
+        let place = match self.dir_line(target, &new.directory, new.addon.meta.side, target_side) {
             Some(line) => InsertionPoint::Into(line.id.clone()),
             None => self.last_group_of(target),
         };
@@ -126,7 +125,7 @@ impl ManifestLayout {
 pub fn add_use(pack: &mut KdlPack, target: &str, target_side: Side, new: &NewUse) -> Result<()> {
     let layout = ManifestLayout::of(pack);
 
-    let line = layout.dir_line(target, &new.directory, new.side, target_side);
+    let line = layout.dir_line(target, &new.directory, new.addon.meta.side, target_side);
     let place = match line {
         Some(line) => InsertionPoint::Into(line.id.clone()),
         None if new.directory.is_root() => layout.last_group_of(target),
@@ -166,18 +165,10 @@ pub fn set_version(pack: &mut KdlPack, id: EntryId, release: &ProjectVersion) ->
 }
 
 fn add(place: InsertionPoint, new: &NewUse) -> Edit {
-    let meta = AddonMeta {
-        side: new.side,
-        ..AddonMeta::default()
-    };
-
     Edit::Add {
         place,
         addition: Box::new(Addition {
-            addon: Addon {
-                source: new.source.clone(),
-                meta,
-            },
+            addon: new.addon.clone(),
             file: None,
             version_number: None,
         }),

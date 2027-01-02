@@ -56,7 +56,7 @@ impl fmt::Display for PullAction {
                 write!(f, "update {} to {}", entry.name, release.number)
             }
             Self::Replace { entry, with, .. } => {
-                let line = use_line(&with.source, with.written_side);
+                let line = use_line(&with.addon.source, with.written_side);
                 write!(f, "replace {} with `{line}`", entry.name)
             }
             Self::Remove { entry, .. } => write!(f, "remove {}", entry.name),
@@ -75,7 +75,11 @@ impl fmt::Display for PullAction {
 
 impl fmt::Display for NewUse {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "add `{}`", use_line(&self.source, self.written_side))
+        write!(
+            f,
+            "add `{}`",
+            use_line(&self.addon.source, self.written_side)
+        )
     }
 }
 
@@ -133,7 +137,7 @@ fn write_destination(
     copies: &[ProjectCopy],
     folder: Option<&NewUse>,
 ) -> fmt::Result {
-    if let Some(from) = folder.and_then(|folder| folder.source.local_path()) {
+    if let Some(from) = folder.and_then(|folder| folder.addon.source.local_path()) {
         return write!(f, "copy to {}", path_clean::clean(from).display());
     }
 

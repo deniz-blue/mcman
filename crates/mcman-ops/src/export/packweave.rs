@@ -142,14 +142,14 @@ impl PackweaveExport<'_> {
         };
 
         let identified = self.identified.of(download);
-        let content = content_of(file.side, download, sha1, size, identified);
+        let content = content_of(file.meta.side(), download, sha1, size, identified);
         self.builder.add_content(kind, &content)?;
 
         Ok(())
     }
 
     async fn add_override(&mut self, file: &TargetFile) -> Result<()> {
-        if file.overwrite == Some(false) {
+        if file.meta.overwrite == Some(false) {
             bail!(
                 "{} has `meta:overwrite=#false`, but mcman does not write packweave's `.packweaveunlock` yet",
                 file.declared_by
@@ -163,7 +163,9 @@ impl PackweaveExport<'_> {
             .objects()
             .digest(&cached.object.key, ChecksumAlgorithm::Sha1)
             .await?;
-        let added = self.builder.add_override(&file.path, sha1, file.side)?;
+        let added = self
+            .builder
+            .add_override(&file.path, sha1, file.meta.side())?;
         self.files
             .extend(added.map(|path| ObjectFile { path, ..cached }));
 

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use mcman_edit::ProjectVersion;
 use mcman_io::relative_path::RelativePath;
-use mcman_model::addons::{file::FileAddon, folder::FolderAddon, AddonSource};
+use mcman_model::addons::{file::FileAddon, folder::FolderAddon, Addon, AddonMeta, AddonSource};
 use mcman_store::ObjectKey;
 use mcman_types::Side;
 
@@ -81,9 +81,8 @@ pub enum ByHandReason {
 
 #[derive(Clone, Debug)]
 pub struct NewUse {
-    pub source: AddonSource,
+    pub addon: Addon,
     pub directory: RelativePath,
-    pub side: Option<Side>,
     pub written_side: Option<Side>,
     pub copy: Option<ProjectCopy>,
     pub file: Option<ObjectFile>,
@@ -174,9 +173,11 @@ impl PullAction {
 impl NewUse {
     pub fn new(source: AddonSource, directory: RelativePath) -> Self {
         Self {
-            source,
+            addon: Addon {
+                source,
+                meta: AddonMeta::default(),
+            },
             directory,
-            side: None,
             written_side: None,
             copy: None,
             file: None,

@@ -46,7 +46,7 @@ impl<'a> NextBuild<'a> {
                     content,
                     entry: holder_of(&entries, &file),
                     modrinth_project: file.addon_download().and_then(modrinth_project),
-                    overwrite: file.overwrite,
+                    overwrite: file.meta.overwrite,
                 };
 
                 Ok((file.path, installed))

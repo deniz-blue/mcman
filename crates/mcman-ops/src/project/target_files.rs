@@ -134,7 +134,7 @@ fn paths_marked(kind: TargetType, files: &[TargetFile], overwrite: bool) -> Hash
 
     files
         .iter()
-        .filter(|file| file.overwrite == Some(overwrite))
+        .filter(|file| file.meta.overwrite == Some(overwrite))
         .map(|file| file.path.clone())
         .collect()
 }
@@ -168,7 +168,7 @@ fn warn_about_player_edits(
 ) {
     let list: String = files
         .iter()
-        .filter(|file| file.overwrite == Some(false))
+        .filter(|file| file.meta.overwrite == Some(false))
         .map(|file| format!("\n  {}", file.path))
         .collect();
 

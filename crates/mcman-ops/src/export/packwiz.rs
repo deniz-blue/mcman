@@ -185,7 +185,7 @@ struct PackwizExport<'a> {
 
 impl PackwizExport<'_> {
     async fn add_download(&mut self, file: &TargetFile, download: &DownloadAddon) -> Result<()> {
-        let option = file.optional.as_ref().map(|choice| PackwizOption {
+        let option = file.meta.optional.as_ref().map(|choice| PackwizOption {
             optional: true,
             description: choice.description.clone(),
             default: choice.default,
@@ -201,17 +201,17 @@ impl PackwizExport<'_> {
             }
         };
         let metafile = PackwizMetafile {
-            side: file.side,
+            side: file.meta.side(),
             option,
             ..PackwizMetafile::new(&download.path, download.url.clone(), checksums)
         };
         let identified = self.identified.of(download);
         let metafile = as_listed_metafile(metafile, identified, checksums);
-        let metafile = match &file.name {
+        let metafile = match &file.meta.name {
             Some(name) => named(metafile, name.clone()),
             None => metafile,
         };
-        let preserve = file.overwrite == Some(false);
+        let preserve = file.meta.overwrite == Some(false);
         self.builder.add_metafile(
             &file.path,
             Some(file.metafile_name(identified)),
@@ -223,7 +223,7 @@ impl PackwizExport<'_> {
     }
 
     async fn add_loose_file(&mut self, file: &TargetFile) -> Result<()> {
-        let side = file.side;
+        let side = file.meta.side();
         if side != Side::Both && !self.marks_loose_files {
             bail!(
                 "{} is for the {side} only, but a packwiz pack can only mark a download that way, so add `meta:download-url=` to the `use file` or `package`, or give the target `side=\"{side}\"`",
@@ -231,7 +231,7 @@ impl PackwizExport<'_> {
             );
         }
 
-        if file.optional.is_some() {
+        if file.meta.optional.is_some() {
             bail!(
                 "{} is optional, but a packwiz pack can only mark a download that way, so add `meta:download-url=` to the `use file` or `package`",
                 file.declared_by
@@ -246,7 +246,7 @@ impl PackwizExport<'_> {
             .digest(&cached.object.key, HASH_FORMAT)
             .await?;
 
-        let preserve = file.overwrite == Some(false);
+        let preserve = file.meta.overwrite == Some(false);
         let insertion = self.builder.add_file(cached.path.clone(), hash, preserve)?;
         if insertion == Insertion::Added {
             self.files.push(cached);

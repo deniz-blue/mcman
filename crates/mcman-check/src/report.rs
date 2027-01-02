@@ -222,7 +222,7 @@ fn jar_files(
             Some(ListedJar {
                 folder: folder_of_jar(&file.path)?,
                 file: file.path.file_name()?.to_owned(),
-                side: file.side,
+                side: file.meta.side(),
                 key: file.contents.cached()?.object.key.clone(),
                 declaration: (file.declaring_directory, file.declared_by),
             })

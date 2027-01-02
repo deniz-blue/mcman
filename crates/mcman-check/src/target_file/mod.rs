@@ -1,11 +1,10 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{download::DownloadAddon, AddonSource, OptionalInstall},
+    addons::{download::DownloadAddon, AddonMeta, AddonSource},
     lockfile::File,
     manifest::{EntryNodeKind, TargetType},
     target::{ResolvedTarget, TargetEntry},
 };
-use mcman_types::Side;
 use miette::{bail, miette, Result};
 use url::Url;
 
@@ -19,12 +18,8 @@ pub mod merge;
 #[derive(Debug)]
 pub struct TargetFile {
     pub path: RelativePath,
-    pub addon: Option<AddonSource>,
-    pub side: Side,
-    pub overwrite: Option<bool>,
-    pub name: Option<String>,
-    pub metafile: Option<String>,
-    pub optional: Option<OptionalInstall>,
+    pub source: Option<AddonSource>,
+    pub meta: AddonMeta,
     pub kind: EntryNodeKind,
     pub declared_by: String,
     pub declaring_directory: RelativePath,
@@ -66,7 +61,7 @@ impl TargetFile {
             Some(IdentifiedFile::Modrinth { project, .. }) => Some(project.slug.as_str()),
             Some(IdentifiedFile::CurseForge { .. }) => None,
             None => {
-                if let Some(AddonSource::Modrinth(addon)) = &self.addon {
+                if let Some(AddonSource::Modrinth(addon)) = &self.source {
                     Some(addon.id.as_str())
                 } else {
                     None
@@ -74,7 +69,8 @@ impl TargetFile {
             }
         };
 
-        self.metafile
+        self.meta
+            .metafile
             .as_deref()
             .or_else(slug)
             .or_else(|| self.path.file_stem())
@@ -83,7 +79,7 @@ impl TargetFile {
 
     pub fn addon_download(&self) -> Option<AddonDownload<'_>> {
         Some(AddonDownload {
-            addon: self.addon.as_ref()?,
+            addon: self.source.as_ref()?,
             download: self.contents.download()?.clone(),
         })
     }
@@ -122,14 +118,10 @@ impl TargetFile {
     }
 
     fn as_installed(entry: &TargetEntry, cached: &CachedPackages) -> Result<Vec<Self>> {
-        let placed = |path: &RelativePath, contents, addon: Option<&AddonSource>| Self {
-            addon: addon.cloned(),
+        let placed = |path: &RelativePath, contents, source: Option<&AddonSource>| Self {
+            source: source.cloned(),
             path: entry.directory.join(path),
-            side: entry.meta.side(),
-            overwrite: entry.meta.overwrite,
-            name: entry.meta.name.clone(),
-            metafile: entry.meta.metafile.clone(),
-            optional: entry.meta.optional.clone(),
+            meta: entry.meta.clone(),
             kind: entry.declared_as.kind(),
             declared_by: entry.label.clone(),
             declaring_directory: entry.directory.clone(),
