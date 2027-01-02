@@ -154,7 +154,7 @@ impl Include {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Exclude {
     Modrinth(String),
     CurseForge(String),
