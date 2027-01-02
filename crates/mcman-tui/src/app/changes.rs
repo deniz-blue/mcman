@@ -3,12 +3,15 @@ use std::{
     path::Path,
 };
 
-use mcman_edit::{kdl::KdlPack, Edit, Entry, EntryId, PackDocument, ProjectVersion};
+use mcman_edit::{kdl::KdlPack, Edit, EditError, Entry, EntryId, PackDocument, ProjectVersion};
 use mcman_kdl::DecodeError;
 use mcman_model::addons::AddonMeta;
 
 use crate::{
-    app::{commands::Screen, contents_summary, App, Page, PageRow, SideOf, SideSetting},
+    app::{
+        commands::Screen, contents_summary, pages::AfterReload, App, Page, PageRow, SideOf,
+        SideSetting,
+    },
     file_preview::PreviewedFile,
     icons::Icon,
 };
@@ -37,7 +40,7 @@ impl App {
     pub(crate) fn edit(&mut self, edit: &Edit) -> Option<EntryId> {
         let before = self.pack.document.duplicate();
 
-        match self.pack.document.apply(edit) {
+        match self.apply_and_follow(edit) {
             Ok(id) => {
                 if self.pack.differs_from(before.as_ref()) {
                     self.remember(before);
@@ -50,6 +53,27 @@ impl App {
                 None
             }
         }
+    }
+
+    fn apply_and_follow(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError> {
+        let id = self.pack.document.apply(edit)?;
+        if let (Some(from), Some(to)) = (edit.surviving_entry(), &id) {
+            for page in &mut self.pages {
+                match page.behaviour_mut().after_a_reload() {
+                    AfterReload::Follows(held) | AfterReload::FollowsTarget { entry: held, .. }
+                        if held == from =>
+                    {
+                        held.clone_from(to);
+                    }
+                    AfterReload::Stays
+                    | AfterReload::Closes
+                    | AfterReload::Follows(_)
+                    | AfterReload::FollowsTarget { .. } => {}
+                }
+            }
+        }
+
+        Ok(id)
     }
 
     pub(crate) fn remember(&mut self, before: Box<dyn PackDocument>) {
@@ -174,7 +198,7 @@ impl App {
         let mut applied = 0;
 
         for edit in edits {
-            match self.pack.document.apply(&edit) {
+            match self.apply_and_follow(&edit) {
                 Ok(_) => applied += 1,
                 Err(error) => self.ui.complain(error),
             }

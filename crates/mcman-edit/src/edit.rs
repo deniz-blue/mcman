@@ -84,6 +84,20 @@ pub enum Edit {
     },
 }
 
+impl Edit {
+    pub fn surviving_entry(&self) -> Option<&EntryId> {
+        match self {
+            Self::Move { id, .. }
+            | Self::SetSide { id, .. }
+            | Self::SetVersion { id, .. }
+            | Self::ClearVersion { id }
+            | Self::Pin { id, .. }
+            | Self::SetField { id, .. } => Some(id),
+            Self::Add { .. } | Self::AddNode { .. } | Self::Remove { .. } => None,
+        }
+    }
+}
+
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum EditError {
     #[error("that entry is gone")]

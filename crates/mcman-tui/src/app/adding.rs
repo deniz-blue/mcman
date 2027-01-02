@@ -208,9 +208,6 @@ impl App {
         let place = folder.map_or(InsertionPoint::InFolder(""), InsertionPoint::Into);
         if let Some(moved) = self.edit(&Edit::Move { id, place }) {
             self.tree.reveal(&self.pack, &moved);
-            if let Some(page) = self.entry_page_mut() {
-                page.id = moved;
-            }
         }
     }
 
