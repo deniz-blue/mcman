@@ -10,10 +10,6 @@ pub(crate) fn is_chorded_letter(key: KeyEvent) -> bool {
     matches!(key.code, KeyCode::Char(_)) && key.modifiers.intersects(chord)
 }
 
-fn goes_back(code: KeyCode) -> bool {
-    matches!(code, KeyCode::Esc | KeyCode::Backspace)
-}
-
 fn typed(input: &mut Input, text: &str) {
     for character in text.chars() {
         input.handle(InputRequest::InsertChar(character));
@@ -132,16 +128,6 @@ impl App {
         let shown = self.shown_page_mut();
         if let Some(request) = shown.page.choose_selected_row(shown.pack, shown.ui) {
             self.carry_out(request);
-        }
-    }
-
-    pub(crate) fn on_diff_key(&mut self, code: KeyCode) {
-        match code {
-            KeyCode::Char('y') => self.confirm_save(),
-            KeyCode::Char('n') => self.back(),
-            code if goes_back(code) => self.back(),
-            KeyCode::Home | KeyCode::End => {}
-            code => self.move_by_key(code),
         }
     }
 

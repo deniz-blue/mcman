@@ -31,7 +31,12 @@ pub struct DiffPage {
 
 impl PageKeys for DiffPage {
     fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::in_app(move |app| app.on_diff_key(key.code)))
+        match key.code {
+            KeyCode::Char('y') => Some(PageRequest::ConfirmSave),
+            KeyCode::Char('n') | KeyCode::Esc | KeyCode::Backspace => Some(PageRequest::Back),
+            KeyCode::Home | KeyCode::End => Some(PageRequest::Nothing),
+            _ => None,
+        }
     }
 
     fn footer_hints(&self, app: &App, hints: &mut Hints) {

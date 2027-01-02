@@ -37,6 +37,7 @@ pub(crate) enum PageRequest {
     },
     SearchAsTyped,
     SaveUnderTheTypedName,
+    ConfirmSave,
     Picked {
         entry: EntryId,
         field: String,
@@ -110,6 +111,7 @@ impl App {
             }
             PageRequest::SearchAsTyped => self.typed_into_add(false),
             PageRequest::SaveUnderTheTypedName => self.save_under_the_typed_name(),
+            PageRequest::ConfirmSave => self.confirm_save(),
             PageRequest::Picked {
                 entry,
                 field,
