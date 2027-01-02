@@ -120,12 +120,12 @@ impl TreePage {
             return;
         };
         self.cursor = self.cursor.min(last);
+        self.scroll = scrolled.scroll_to_row(self.scroll);
 
         if self.follows_cursor {
             self.scroll = scrolled.keep_row_in_view(self.cursor, self.scroll);
             return;
         }
-        self.scroll = scrolled.scroll_to_row(self.scroll);
         if self.cursor == 0 {
             return;
         }
