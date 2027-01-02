@@ -18,7 +18,6 @@ pub struct PackweavePackReader {
 
 impl PackweavePackReader {
     pub fn parse(location: Location, modpack_json: &[u8]) -> Result<Self, PackweaveError> {
-        location.check_stays_in_its_folder()?;
         let manifest = parse_json(&location, modpack_json)?;
 
         Ok(Self { location, manifest })
@@ -32,7 +31,7 @@ impl PackweavePackReader {
         &self,
         http: &ClientWithMiddleware,
     ) -> Result<PackweaveIndex, PackweaveError> {
-        let location = self.location.file_beside(INDEX_JSON)?;
+        let location = self.location.join(INDEX_JSON)?;
         let bytes = location.read_bytes(http).await?;
 
         parse_json(&location, &bytes)
@@ -43,7 +42,7 @@ impl PackweavePackReader {
         http: &ClientWithMiddleware,
         file: &PackweaveIndexFile,
     ) -> Result<PackweaveContent, PackweaveError> {
-        let location = self.location.file_beside(&file.path.to_string())?;
+        let location = self.location.join(&file.path.to_string())?;
         let bytes = location.read_bytes(http).await?;
 
         Checksums::new(ChecksumAlgorithm::Sha1, file.sha1.clone())

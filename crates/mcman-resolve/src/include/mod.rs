@@ -1,13 +1,14 @@
-use std::io::Cursor;
+use std::{io::Cursor, path::Path};
 
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
+    fs::path_inside,
     http::DownloadError,
-    location::Location,
+    location::{Location, LocationError},
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{download::DownloadAddon, AddonMeta},
+    addons::{download::DownloadAddon, AddonMeta, AddonSource},
     lockfile::{Entry, File},
     manifest::{Include, PackFormat},
 };
@@ -86,8 +87,8 @@ async fn read_include(
     let read = match format_of(&include.label(), &named.location, contents)? {
         PackFormat::Mrpack => mrpack::read(context, &named).await,
         PackFormat::CurseForge => curseforge_zip::read(context, &named).await,
-        PackFormat::Packwiz => packwiz::read(context, &named).await,
-        PackFormat::Packweave => packweave::read(context, &named).await,
+        PackFormat::Packwiz => packwiz::read(context, &named, &include.source).await,
+        PackFormat::Packweave => packweave::read(context, &named, &include.source).await,
     }?;
     let pack_input = Entry {
         addon: named.addon,
@@ -120,7 +121,7 @@ async fn local_pack_has_changed(
         let pack_file = context.manifest.join(&location.to_string())?;
         let found = match index {
             0 => pack_file,
-            _ => pack_file.file_beside(&file.source().to_string())?,
+            _ => check_file_beside_pack(&include.source, &pack_file, file.source())?,
         };
         let (checksums, _) = context
             .this_run
@@ -227,8 +228,13 @@ pub async fn read_pack_details(
     manifest: &Location,
     kind: PackFormat,
     pack: &Location,
+    included_from: &AddonSource,
 ) -> Result<PackDetails, ProviderError> {
     let fetched = fetch_pack(ctx, manifest, pack, None).await?;
+    if matches!(kind, PackFormat::Packwiz | PackFormat::Packweave) {
+        let name = pack_file_name(&fetched.location)?;
+        check_file_beside_pack(included_from, &fetched.location, &name)?;
+    }
 
     Ok(match kind {
         PackFormat::Packwiz => PackwizPackReader::parse(fetched.location, &fetched.bytes)?
@@ -242,6 +248,23 @@ pub async fn read_pack_details(
             .into(),
         PackFormat::Mrpack => MrpackReader::open(Cursor::new(fetched.bytes))?.index.into(),
     })
+}
+
+pub(crate) fn check_file_beside_pack(
+    included_from: &AddonSource,
+    pack_file: &Location,
+    name: &RelativePath,
+) -> Result<Location, ProviderError> {
+    if let (false, Location::Path(pack)) = (matches!(included_from, AddonSource::Git(_)), pack_file)
+    {
+        let folder = pack.parent().unwrap_or_else(|| Path::new(""));
+        path_inside(folder, &name.to_string()).map_err(|source| LocationError::Io {
+            location: Location::Path(folder.join(name)),
+            source,
+        })?;
+    }
+
+    Ok(pack_file.join(&format!("./{name}"))?)
 }
 
 struct FetchedPack {

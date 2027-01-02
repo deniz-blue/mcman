@@ -13,8 +13,6 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_stream::StreamExt;
 use tokio_util::io::StreamReader;
 
-use crate::fs::path_inside;
-
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub enum Location {
     Path(PathBuf),
@@ -41,28 +39,6 @@ impl Location {
                 Self::Url(joined)
             }
         })
-    }
-
-    pub fn file_beside(&self, name: &str) -> Result<Self, LocationError> {
-        let Self::Path(path) = self else {
-            return self.join(&format!("./{name}"));
-        };
-        let folder = path_clean::clean(path.parent().unwrap_or_else(|| Path::new("")));
-
-        match path_inside(&folder, name) {
-            Ok(found) => Ok(Self::Path(path_clean::clean(found))),
-            Err(source) => Err(Self::Path(folder.join(name)).io(source)),
-        }
-    }
-
-    pub fn check_stays_in_its_folder(&self) -> Result<(), LocationError> {
-        if let Self::Path(path) = self {
-            if let Some(name) = path.file_name() {
-                self.file_beside(&name.to_string_lossy())?;
-            }
-        }
-
-        Ok(())
     }
 
     pub fn relative_to_working_directory(text: &str) -> Result<Self, LocationError> {

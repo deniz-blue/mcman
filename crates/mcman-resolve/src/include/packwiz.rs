@@ -22,14 +22,16 @@ use crate::{
     context::{AppContext, CONCURRENCY},
     error::ProviderError,
     include::{
+        check_file_beside_pack,
         curseforge::{files_from_curseforge, CurseForgeEntry},
-        fetch_pack, on_side, pack_file, NamedPack, ReadPack,
+        fetch_pack, on_side, pack_file, pack_file_name, NamedPack, ReadPack,
     },
 };
 
 pub(super) async fn read(
     context: &ResolveContext<'_>,
     pack: &NamedPack,
+    included_from: &AddonSource,
 ) -> Result<ReadPack, ProviderError> {
     let ResolveContext {
         app: ctx,
@@ -45,9 +47,15 @@ pub(super) async fn read(
         Some(requested) => requested.merge(sha512),
         None => sha512,
     };
+    let pack_name = pack_file_name(&pack_location)?;
+    check_file_beside_pack(included_from, &pack_location, &pack_name)?;
     let reader = PackwizPackReader::parse(fetched.location, &fetched.bytes)?;
     let is_for_unsup = reader.pack().versions.contains_key(UNSUP_VERSION);
+    check_file_beside_pack(included_from, &pack_location, &reader.pack().index.file)?;
     let index = reader.fetch_index(&ctx.cached_http).await?;
+    for entry in index.entries().filter(|entry| entry.is_metafile()) {
+        check_file_beside_pack(included_from, &pack_location, &entry.path_from_pack())?;
+    }
 
     let tasks = index
         .entries()
@@ -72,7 +80,7 @@ pub(super) async fn read(
     files.extend(curseforge_files(ctx, on_curseforge).await?);
 
     if is_for_unsup {
-        if let Some(unsup) = unsup_toml_beside(ctx, &pack_location).await? {
+        if let Some(unsup) = unsup_toml_beside(ctx, included_from, &pack_location).await? {
             beside_pack.retain(|file| file.path != unsup.path);
             beside_pack.push(unsup);
         }
@@ -115,13 +123,11 @@ async fn curseforge_files(
 
 async fn unsup_toml_beside(
     ctx: &AppContext,
+    included_from: &AddonSource,
     pack: &Location,
 ) -> Result<Option<File>, ProviderError> {
-    let bytes = match pack
-        .file_beside(UNSUP_TOML)?
-        .read_bytes(&ctx.cached_http)
-        .await
-    {
+    let location = check_file_beside_pack(included_from, pack, &RelativePath::parse(UNSUP_TOML)?)?;
+    let bytes = match location.read_bytes(&ctx.cached_http).await {
         Ok(bytes) => bytes,
         Err(error) if error.is_not_found() => return Ok(None),
         Err(error) => return Err(error.into()),

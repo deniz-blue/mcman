@@ -53,7 +53,7 @@ impl ManifestFromPack {
     ) -> Result<Self> {
         let include = include_of(pack)?;
         let format = pack_format(ctx, manifest, pack).await?;
-        let details = read_pack_details(ctx, manifest, format, pack).await?;
+        let details = read_pack_details(ctx, manifest, format, pack, &include.source).await?;
         let platforms = platforms_of_loader_versions(&details.loader_versions)?;
         let this_run = FetchedThisRun::default();
         let context = ResolveContext {

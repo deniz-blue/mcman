@@ -22,12 +22,15 @@ use crate::{
     concurrency::join_at_most,
     context::CONCURRENCY,
     error::ProviderError,
-    include::{fetch_pack, on_side, pack_file, NamedPack, ReadPack},
+    include::{
+        check_file_beside_pack, fetch_pack, on_side, pack_file, pack_file_name, NamedPack, ReadPack,
+    },
 };
 
 pub(super) async fn read(
     context: &ResolveContext<'_>,
     pack: &NamedPack,
+    included_from: &AddonSource,
 ) -> Result<ReadPack, ProviderError> {
     let (app, named) = (context.app, &pack.location);
     let expected = pack.checksums.as_ref();
@@ -38,20 +41,24 @@ pub(super) async fn read(
         Some(requested) => requested.merge(manifest_checksums),
         None => manifest_checksums,
     };
+    let pack_name = pack_file_name(&pack_location)?;
+    check_file_beside_pack(included_from, &pack_location, &pack_name)?;
     let reader = PackweavePackReader::parse(fetched.location, &fetched.bytes)?;
+    let index_path = RelativePath::parse(INDEX_JSON)?;
+    let index_location = check_file_beside_pack(included_from, &pack_location, &index_path)?;
     let index = reader.fetch_index(&app.cached_http).await?;
-    let index_bytes = pack_location
-        .file_beside(INDEX_JSON)?
-        .read_bytes(&app.cached_http)
-        .await?;
+    let index_bytes = index_location.read_bytes(&app.cached_http).await?;
     let index_file = File {
         checksums: Some(sha512_of(&index_bytes)?),
-        ..File::at(RelativePath::parse(INDEX_JSON)?)
+        ..File::at(index_path)
     };
     let content_files = index
         .files
         .iter()
         .filter_map(|file| Some((file.content_type()?, file)));
+    for (_, file) in content_files.clone() {
+        check_file_beside_pack(included_from, &pack_location, &file.path)?;
+    }
 
     let contents = PackweaveContents {
         context,

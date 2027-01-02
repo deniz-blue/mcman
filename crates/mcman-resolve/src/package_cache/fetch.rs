@@ -15,7 +15,7 @@ use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
     context::AppContext,
-    include::on_disk::pack_on_disk,
+    include::{check_file_beside_pack, on_disk::pack_on_disk},
     package_cache::{
         download::{download_object, find_or_copy_into_store, is_a_zip},
         extract::extract_files,
@@ -165,7 +165,7 @@ impl EntryFetch<'_> {
     async fn beside(&self, include: &Include, file: &File) -> Result<ObjectFile> {
         let pack = self.pack_of(include).await?;
         let pack_file = self.manifest.join(&pack.location.to_string())?;
-        let location = pack_file.file_beside(&file.source().to_string())?;
+        let location = check_file_beside_pack(&include.source, &pack_file, file.source())?;
         let checksums = file.checksums.as_ref();
 
         Ok(ObjectFile {
