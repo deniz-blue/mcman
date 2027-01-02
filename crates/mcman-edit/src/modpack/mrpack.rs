@@ -223,14 +223,13 @@ impl MrpackDocument {
             &release.number,
         )?;
         let size = download.size.ok_or_else(|| no_size(&release.number))?;
-        let url = download.url.as_deref().unwrap_or_default();
 
         self.change_file(id, |file| {
             if path != id.0 {
                 file.insert("path".to_owned(), path.clone().into());
             }
             file.insert("hashes".to_owned(), hashes);
-            file.insert("downloads".to_owned(), json!([url]));
+            file.insert("downloads".to_owned(), json!([download.url]));
             file.insert("fileSize".to_owned(), size.into());
 
             Ok(())

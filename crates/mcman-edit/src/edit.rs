@@ -1,5 +1,8 @@
 use kdl::KdlValue;
-use mcman_model::{addons::Addon, lockfile::File};
+use mcman_model::{
+    addons::{download::DownloadAddon, Addon},
+    lockfile::File,
+};
 use mcman_types::Side;
 use thiserror::Error;
 
@@ -23,6 +26,14 @@ pub struct ProjectVersion {
 impl ProjectVersion {
     pub fn is_written_as(&self, written: &str) -> bool {
         self.id == written || self.number == written
+    }
+
+    pub fn download(&self) -> Result<DownloadAddon, EditError> {
+        self.file
+            .as_ref()
+            .and_then(File::download)
+            .filter(|download| !download.url.is_empty())
+            .ok_or_else(|| EditError::Invalid(format!("{} has no file to download", self.number)))
     }
 }
 

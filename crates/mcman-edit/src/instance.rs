@@ -284,7 +284,7 @@ impl InstanceDocument {
         self.files.current.insert(
             path.clone(),
             FileContents::Download {
-                url: download.url.clone().unwrap_or_default(),
+                url: download.url,
                 checksums,
                 stored: None,
             },

@@ -1,7 +1,7 @@
 use kdl::KdlValue;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{Addon, AddonSource},
+    addons::{download::DownloadAddon, Addon, AddonSource},
     lockfile::File,
 };
 use mcman_types::Side;
@@ -114,12 +114,12 @@ pub(crate) fn file_name(name: &str) -> Result<&str, EditError> {
     }
 }
 
-pub(crate) fn release_file(release: &ProjectVersion) -> Result<(&File, String), EditError> {
-    let file = release.file.as_ref();
-    let name = file.map(|file| file.path.to_string()).unwrap_or_default();
+pub(crate) fn release_file(release: &ProjectVersion) -> Result<(DownloadAddon, String), EditError> {
+    let download = release.download()?;
+    let name = download.path.to_string();
     file_name(&name)?;
 
-    Ok((file.ok_or(EditError::Unsupported)?, name))
+    Ok((download, name))
 }
 
 pub(crate) fn check_project_is_new(

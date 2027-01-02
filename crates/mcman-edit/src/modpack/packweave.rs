@@ -373,7 +373,7 @@ impl PackweaveDocument {
         let values = [
             ("versionId", text(&release.id)),
             ("filename", text(&name)),
-            ("downloadUrl", download.url.as_deref().and_then(text)),
+            ("downloadUrl", text(&download.url)),
             ("sha1", checksum(ChecksumAlgorithm::Sha1)),
             ("sha512", checksum(ChecksumAlgorithm::Sha512)),
             ("fileSize", download.size.map(|size| json!(size))),

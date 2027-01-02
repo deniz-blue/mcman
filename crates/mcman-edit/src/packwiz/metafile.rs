@@ -20,10 +20,11 @@ const PRISM_VERSION_NUMBER: &str = "x-prismlauncher-version-number";
 
 pub fn checksums_of(release: &ProjectVersion) -> Result<Checksums, EditError> {
     let file = release.file.as_ref();
-    let sha512 = file.and_then(|file| file.checksum(ChecksumAlgorithm::Sha512));
-    let sha512 = sha512.unwrap_or_default().to_owned();
+    let sha512 = file
+        .and_then(|file| file.checksum(ChecksumAlgorithm::Sha512))
+        .ok_or_else(|| EditError::Invalid(format!("{} has no sha512", release.number)))?;
 
-    Checksums::new(ChecksumAlgorithm::Sha512, sha512).map_err(invalid)
+    Checksums::new(ChecksumAlgorithm::Sha512, sha512.to_owned()).map_err(invalid)
 }
 
 pub fn of_release(
@@ -31,10 +32,9 @@ pub fn of_release(
     title: &str,
     release: &ProjectVersion,
 ) -> Result<String, EditError> {
+    let download = release.download()?;
     let checksums = checksums_of(release)?;
-    let file = release.file.as_ref().ok_or(EditError::Unsupported)?;
-    let url = file.url.clone().unwrap_or_default();
-    let mut metafile = PackwizMetafile::new(&file.path, url, &checksums);
+    let mut metafile = PackwizMetafile::new(&download.path, download.url, &checksums);
     metafile.name = title.to_owned();
     metafile.update = Some(PackwizMetafileUpdate {
         modrinth: Some(PackwizModrinthUpdate {
@@ -160,12 +160,12 @@ fn insert_after_filename(metafile: &mut DocumentMut, key: &str, new: impl Into<V
 
 pub fn with_release(text: &str, release: &ProjectVersion) -> Result<String, EditError> {
     let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
-    let file = release.file.as_ref().ok_or(EditError::Unsupported)?;
-    let url = file.url.as_deref().unwrap_or_default();
-    let sha512 = file.checksum(ChecksumAlgorithm::Sha512).unwrap_or_default();
+    let download = release.download()?;
+    let checksums = checksums_of(release)?;
+    let (_, sha512) = checksums.strongest();
 
-    replace(&mut metafile["filename"], &file.path.to_string());
-    replace(&mut metafile["download"]["url"], url);
+    replace(&mut metafile["filename"], &download.path.to_string());
+    replace(&mut metafile["download"]["url"], &download.url);
     replace(&mut metafile["download"]["hash-format"], "sha512");
     replace(&mut metafile["download"]["hash"], sha512);
     replace(&mut metafile["update"]["modrinth"]["version"], &release.id);
