@@ -7,8 +7,10 @@ use toml_edit::{value, ArrayOfTables, DocumentMut, Item, Table};
 use crate::{
     line_endings::with_line_endings_of,
     packwiz::{metafile::replace, METAFILE_SUFFIX},
-    EditError, FileContents,
+    EditError, FileContents, FileRewrite,
 };
+
+pub type TablesByPath = BTreeMap<RelativePath, Table>;
 
 pub fn invalid(error: impl std::fmt::Display) -> EditError {
     EditError::Invalid(error.to_string())
@@ -42,14 +44,84 @@ pub fn check(files: &BTreeMap<String, FileContents>) -> Result<(), EditError> {
     Ok(())
 }
 
-pub fn refresh(files: &mut BTreeMap<String, FileContents>) -> Result<(), EditError> {
+fn listed_path(table: &Table) -> Option<RelativePath> {
+    RelativePath::parse(table.get("file")?.as_str()?).ok()
+}
+
+fn tables_by_path(index: &DocumentMut) -> BTreeMap<RelativePath, &Table> {
+    index
+        .get("files")
+        .and_then(Item::as_array_of_tables)
+        .into_iter()
+        .flatten()
+        .filter_map(|table| Some((listed_path(table)?, table)))
+        .collect()
+}
+
+fn without_hashes(table: &Table) -> String {
+    let mut table = table.clone();
+    table.remove("hash");
+    table.remove("hash-format");
+
+    table.to_string()
+}
+
+pub fn rewritten_tables(change: &FileRewrite) -> Result<TablesByPath, EditError> {
+    let parsed = |contents: &Option<FileContents>| {
+        let text = contents.as_ref().and_then(FileContents::text);
+
+        text.unwrap_or_default()
+            .parse::<DocumentMut>()
+            .map_err(invalid)
+    };
+    let (before, after) = (parsed(&change.before)?, parsed(&change.after)?);
+    let before = tables_by_path(&before);
+
+    Ok(tables_by_path(&after)
+        .into_iter()
+        .filter(|(path, table)| {
+            before.get(path).map(|old| without_hashes(old)) != Some(without_hashes(table))
+        })
+        .map(|(path, table)| (path, table.clone()))
+        .collect())
+}
+
+pub fn rename(
+    files: &mut BTreeMap<String, FileContents>,
+    from: &str,
+    to: &str,
+) -> Result<(), EditError> {
+    let old_index = text(files, INDEX_TOML)?;
+    let mut index: DocumentMut = old_index.parse().map_err(invalid)?;
+    let from = RelativePath::parse(from).map_err(invalid)?;
+    let Some(tables) = index
+        .get_mut("files")
+        .and_then(Item::as_array_of_tables_mut)
+    else {
+        return Ok(());
+    };
+    for table in tables.iter_mut() {
+        if listed_path(table).as_ref() == Some(&from) {
+            replace(&mut table["file"], to);
+        }
+    }
+    let index = with_line_endings_of(old_index, index.to_string());
+    files.insert(INDEX_TOML.to_owned(), FileContents::Text(index));
+
+    Ok(())
+}
+
+pub fn refresh(
+    files: &mut BTreeMap<String, FileContents>,
+    rewritten: &TablesByPath,
+) -> Result<(), EditError> {
     let old_index = text(files, INDEX_TOML)?;
     let mut index: DocumentMut = old_index.parse().map_err(invalid)?;
     let format: ChecksumAlgorithm = index["hash-format"]
         .as_str()
         .and_then(ChecksumAlgorithm::named)
         .ok_or_else(|| EditError::Invalid("unknown index `hash-format`".to_owned()))?;
-    let listed = relisted(&index, files, format)?;
+    let listed = relisted(&index, rewritten, files, format)?;
 
     if listed.is_empty() {
         index.remove("files");
@@ -70,20 +142,11 @@ pub fn refresh(files: &mut BTreeMap<String, FileContents>) -> Result<(), EditErr
 
 fn relisted(
     index: &DocumentMut,
+    rewritten: &TablesByPath,
     files: &BTreeMap<String, FileContents>,
     format: ChecksumAlgorithm,
 ) -> Result<ArrayOfTables, EditError> {
-    let held: BTreeMap<RelativePath, &Table> = index
-        .get("files")
-        .and_then(Item::as_array_of_tables)
-        .into_iter()
-        .flatten()
-        .filter_map(|table| {
-            let file = RelativePath::parse(table.get("file")?.as_str()?).ok()?;
-
-            Some((file, table))
-        })
-        .collect();
+    let held = tables_by_path(index);
     let mut listed = ArrayOfTables::new();
 
     for (path, contents) in files {
@@ -95,13 +158,11 @@ fn relisted(
             FileContents::Digest(hash) => hash.clone(),
             FileContents::Download { .. } => return Err(EditError::Unsupported),
         };
-        let mut table = match RelativePath::parse(path)
+        let mut table = RelativePath::parse(path)
             .ok()
-            .and_then(|path| held.get(&path))
-        {
-            Some(table) => (*table).clone(),
-            None => new_table(path),
-        };
+            .and_then(|path| rewritten.get(&path).or_else(|| held.get(&path).copied()))
+            .cloned()
+            .unwrap_or_else(|| new_table(path));
         table.remove("hash-format");
         replace(&mut table["hash"], &hash);
         table.set_position(listed.len() as isize + 1);

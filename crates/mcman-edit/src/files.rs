@@ -69,6 +69,12 @@ impl PackFiles {
             .filter(|path| self.original.get(*path) != self.current.get(*path))
     }
 
+    pub fn change_to<'a>(&self, path: &str, changes: &'a [FileRewrite]) -> Option<&'a FileRewrite> {
+        let path = self.root.join(path);
+
+        changes.iter().find(|change| change.path == path)
+    }
+
     pub fn changes(&self, written_last: &[&str]) -> Vec<FileRewrite> {
         let mut paths: Vec<&String> = self.changed_paths().collect();
         paths.sort_by_key(|path| written_last.iter().position(|last| *path == last));

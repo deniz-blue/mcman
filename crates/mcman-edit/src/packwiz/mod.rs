@@ -91,7 +91,11 @@ impl PackDocument for PackwizFolderPack {
     fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError> {
         let mut files = self.files.replayed(changes, &[PACK_TOML, INDEX_TOML])?;
         if !changes.is_empty() {
-            index::refresh(&mut files)?;
+            let rewritten = match self.files.change_to(INDEX_TOML, changes) {
+                Some(change) => index::rewritten_tables(change)?,
+                None => Default::default(),
+            };
+            index::refresh(&mut files, &rewritten)?;
         }
         self.files.current = files;
 

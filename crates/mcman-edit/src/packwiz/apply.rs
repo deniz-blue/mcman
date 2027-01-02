@@ -42,7 +42,7 @@ pub fn apply(pack: &mut PackwizFolderPack, edit: &Edit) -> Result<Option<EntryId
     };
 
     if files != pack.files.current {
-        index::refresh(&mut files)?;
+        index::refresh(&mut files, &Default::default())?;
         pack.files.current = files;
     }
 
@@ -134,6 +134,8 @@ fn relocate(
 ) -> Result<EntryId, EditError> {
     let contents = take(files, id)?;
     let name = id.0.rsplit('/').next().unwrap_or_default();
+    let moved = put(pack, files, place, name, contents)?;
+    index::rename(files, &id.0, &moved.0)?;
 
-    put(pack, files, place, name, contents)
+    Ok(moved)
 }
