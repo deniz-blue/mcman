@@ -15,7 +15,7 @@ use crate::{
     hits::ClickTarget,
     markdown::{self, Bases, BodyPicture, MarkdownBlock},
     pictures::{Held, PictureKey},
-    view::{column::Visible, project::picture, wrapped_rows},
+    view::{project::picture, scrolled_rows::Visible, wrapped_rows},
 };
 
 const GAP: u16 = 1;

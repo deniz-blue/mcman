@@ -16,8 +16,8 @@ use crate::{
     hits::ClickTarget,
     icons::{Icon, IconSet},
     view::{
-        column::{self, Visible},
         controls::{BoxedValue, ButtonFace},
+        scrolled_rows::{ScrolledRows, Visible},
         text_field,
         tree::ListedRow,
         tree_layout::draw_art,
@@ -26,7 +26,12 @@ use crate::{
 
 const WIDEST: u16 = 100;
 
-fn scrolled_to_show(placed: &[PlacedElement], selected: usize, height: u16, kept: u16) -> u16 {
+fn scrolled_to_show(
+    scrolled: &mut ScrolledRows,
+    placed: &[PlacedElement],
+    selected: usize,
+    kept: u16,
+) -> u16 {
     let Some(at) = placed.iter().position(|item| item.index == Some(selected)) else {
         return 0;
     };
@@ -40,11 +45,8 @@ fn scrolled_to_show(placed: &[PlacedElement], selected: usize, height: u16, kept
         0 => 0,
         _ => introduced_at,
     };
-    let total = placed.iter().map(|item| item.area.bottom()).max();
 
-    kept.min(top)
-        .max(placed[at].area.bottom().saturating_sub(height))
-        .min(total.unwrap_or(0).saturating_sub(height))
+    scrolled.keep_lines_in_view(top..placed[at].area.bottom(), kept)
 }
 
 fn draw_typed(frame: &mut Frame, app: &App, value: Rect) {
@@ -219,17 +221,17 @@ pub fn draw_entry(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry, f
     };
     let rows = PageRow::all_of(&app.pack, entry);
     let placed = lay_out(app, entry, &rows, area.width, fills);
-    let mut scroll = 0;
+    let mut scrolled = ScrolledRows::placed(area, placed.iter().map(|item| item.area));
     if let Some(selected) = selected {
         let kept = app.entry_page().map_or(0, |page| page.scroll);
-        scroll = scrolled_to_show(&placed, selected, area.height, kept);
+        let scroll = scrolled_to_show(&mut scrolled, &placed, selected, kept);
         if let Some(page) = app.entry_page_mut() {
             page.scroll = scroll;
         }
     }
 
-    for item in placed {
-        let Some(visible) = column::visible_part(area, item.area, scroll) else {
+    for (at, item) in placed.into_iter().enumerate() {
+        let Some(visible) = scrolled.visible_row(at) else {
             continue;
         };
         let is_selected = selected.is_some() && item.index == selected;

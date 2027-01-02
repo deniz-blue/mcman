@@ -4,13 +4,14 @@ use crate::{
     app::{App, PlayView},
     icons::Icon,
     view::{
-        after_icon, below, bold, column,
+        after_icon, below, bold,
         play::{
             chooser::chooser_parts,
             drawing::draw_part,
             parts::{problem_rows, Part},
             session::session_parts,
         },
+        scrolled_rows::ScrolledRows,
     },
 };
 
@@ -55,40 +56,19 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, has_title: bool) {
         parts.insert(0, Part::Gap);
     }
 
-    let heights: Vec<u16> = parts.iter().map(|part| part.height(width)).collect();
-    let selected_ends_at = parts
-        .iter()
-        .zip(&heights)
-        .scan(0u16, |y, (part, height)| {
-            *y = y.saturating_add(*height);
-            Some((part.holds_the_selection(), *y))
-        })
-        .find_map(|(is_selected, end)| is_selected.then_some(end))
-        .unwrap_or(0);
-    let follows_selection = selected_ends_at.saturating_sub(area.height);
-    let total = heights
-        .iter()
-        .fold(0u16, |total, height| total.saturating_add(*height));
-    let furthest = total.saturating_sub(area.height);
+    let heights = parts.iter().map(|part| part.height(width));
+    let mut scrolled = ScrolledRows::stacked(area, heights);
+    if let Some(selected) = parts.iter().position(Part::holds_the_selection) {
+        scrolled.keep_lines_in_view(scrolled.lines_of(selected), 0);
+    }
     let Some(page) = app.play_page_mut() else {
         return;
     };
-    page.scrolled_past_selection = page
-        .scrolled_past_selection
-        .min(furthest.saturating_sub(follows_selection));
-    let scroll = follows_selection + page.scrolled_past_selection;
-    let mut y = 0u16;
+    page.scrolled_past_selection = scrolled.scroll_further(page.scrolled_past_selection);
 
-    for (part, height) in parts.into_iter().zip(heights) {
-        let block = Rect {
-            x: 0,
-            y,
-            width: area.width,
-            height,
-        };
-        if let Some(visible) = column::visible_part(area, block, scroll) {
+    for (at, part) in parts.into_iter().enumerate() {
+        if let Some(visible) = scrolled.visible_row(at) {
             draw_part(frame, area, app, part, visible);
         }
-        y = y.saturating_add(height);
     }
 }

@@ -12,8 +12,8 @@ use crate::{
     hits::ClickTarget,
     icons::Icon,
     view::{
-        column::Visible,
         play::parts::{button_places, Cell, Drawn, Part, PlayButton},
+        scrolled_rows::Visible,
         spinner::Spinner,
         text_field, wrapped_keeping_indent,
     },

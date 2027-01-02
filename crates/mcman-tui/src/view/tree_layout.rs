@@ -15,8 +15,9 @@ use crate::{
     hits::ClickTarget,
     icons::Icon,
     view::{
-        column, draw_beside_a_name,
+        draw_beside_a_name,
         popup::Anchor,
+        scrolled_rows::{ScrolledRows, Visible},
         text_field,
         tree::{cells, format_icon, Cells, RowArt},
     },
@@ -112,41 +113,24 @@ impl Columns {
     }
 }
 
-fn rows_that_fit(heights: &[u16], height: u16) -> usize {
-    let mut used = 0;
-
-    heights
-        .iter()
-        .take_while(|lines| {
-            used += **lines;
-            used <= height
-        })
-        .count()
-        .max(1)
-}
-
 impl TreePage {
-    fn keep_in_view(&mut self, height: u16, heights: &[u16]) {
-        let Some(last) = heights.len().checked_sub(1) else {
+    fn keep_in_view(&mut self, scrolled: &mut ScrolledRows) {
+        let Some(last) = scrolled.row_count().checked_sub(1) else {
             (self.cursor, self.scroll, self.follows_cursor) = (0, 0, true);
             return;
         };
         self.cursor = self.cursor.min(last);
 
         if self.follows_cursor {
-            let first = column::first_shown(heights, self.cursor, height);
-            self.scroll = self.scroll.min(self.cursor).max(first);
+            self.scroll = scrolled.keep_row_in_view(self.cursor, self.scroll);
             return;
         }
-        let last_page = (0..=last)
-            .find(|first| rows_that_fit(&heights[*first..], height) == heights.len() - first)
-            .unwrap_or(last);
-        self.scroll = self.scroll.min(last_page);
+        self.scroll = scrolled.scroll_to_row(self.scroll);
         if self.cursor == 0 {
             return;
         }
-        let shown = rows_that_fit(&heights[self.scroll..], height);
-        self.cursor = self.cursor.clamp(self.scroll, self.scroll + shown - 1);
+        let whole = scrolled.whole_rows_from(self.scroll);
+        self.cursor = self.cursor.clamp(whole.start, whole.end - 1);
         self.follows_cursor = true;
     }
 }
@@ -235,23 +219,18 @@ impl TreeTable {
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let TreeTable { columns, rows } = TreeTable::of(app, area.width);
-    let heights: Vec<u16> = iter::once(0)
-        .chain(rows.iter().map(|row| row.height))
-        .collect();
-    app.tree.keep_in_view(area.height, &heights);
+    let heights = iter::once(0).chain(rows.iter().map(|row| row.height));
+    let mut scrolled = ScrolledRows::stacked(area, heights);
+    app.tree.keep_in_view(&mut scrolled);
 
     let mut table = Vec::new();
     let mut shown_art = Vec::new();
     let mut selected = None;
-    let mut y = area.y;
 
-    let under_the_title = (1..).zip(rows);
-    for (index, row) in under_the_title.skip(app.tree.scroll.saturating_sub(1)) {
-        if y >= area.bottom() {
-            break;
-        }
-        let place = Rect::new(area.x, y, area.width, row.height).intersection(area);
-        y += row.height;
+    for (index, row) in (1..).zip(rows) {
+        let Some(Visible { place, .. }) = scrolled.visible_row(index) else {
+            continue;
+        };
         app.ui.drawn.hits.add(place, ClickTarget::Row(index));
         if index == app.tree.cursor {
             selected = Some((place, row.typed_at));

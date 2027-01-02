@@ -5,7 +5,7 @@ use crate::{
     app::App,
     icons::Icon,
     pictures::{Held, PictureKey},
-    view::column::Visible,
+    view::scrolled_rows::Visible,
 };
 
 pub fn draw(

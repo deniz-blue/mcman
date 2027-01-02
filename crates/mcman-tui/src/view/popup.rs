@@ -7,7 +7,12 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
-use crate::{app::App, hits::ClickTarget, icons::IconSet, view::column};
+use crate::{
+    app::App,
+    hits::ClickTarget,
+    icons::IconSet,
+    view::scrolled_rows::{ScrolledRows, Visible},
+};
 
 pub const BORDERS: u16 = 2;
 
@@ -201,10 +206,10 @@ pub fn list(
     lines: Vec<Line>,
     selected: Option<usize>,
 ) {
-    let heights = vec![1; lines.len()];
-    let places = column::places(inner, &heights, selected.unwrap_or(0));
-    for (index, (line, row)) in lines.into_iter().zip(places).enumerate() {
-        let Some(row) = row else {
+    let scrolled =
+        ScrolledRows::stacked(inner, vec![1; lines.len()]).showing_row(selected.unwrap_or(0));
+    for (index, line) in lines.into_iter().enumerate() {
+        let Some(Visible { place: row, .. }) = scrolled.visible_row(index) else {
             continue;
         };
         let highlight = app.ui.highlight_of(row, selected == Some(index));

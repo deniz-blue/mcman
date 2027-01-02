@@ -12,7 +12,12 @@ use crate::{
     app::{App, ProjectFocus},
     hits::ClickTarget,
     markdown::{self, Bases, MarkdownBlock},
-    view::{bold, column, project::runs_on, version_style},
+    view::{
+        bold,
+        project::runs_on,
+        scrolled_rows::{ScrolledRows, Visible},
+        version_style,
+    },
 };
 
 const SIDE_BY_SIDE_FROM: u16 = 76;
@@ -40,11 +45,11 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
     };
     let selected = view.version;
     let is_focused = app.project_focus(view) == ProjectFocus::Body;
-    let heights: Vec<u16> = rows.iter().map(|lines| lines.len() as u16).collect();
-    let places = column::places(area, &heights, selected);
+    let heights = rows.iter().map(|lines| lines.len() as u16);
+    let scrolled = ScrolledRows::stacked(area, heights).showing_row(selected);
 
-    for (index, (lines, place)) in rows.into_iter().zip(places).enumerate() {
-        let Some(place) = place else {
+    for (index, lines) in rows.into_iter().enumerate() {
+        let Some(Visible { place, .. }) = scrolled.visible_row(index) else {
             continue;
         };
         let style = if index == selected && !is_focused {

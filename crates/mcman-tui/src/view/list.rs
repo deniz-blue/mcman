@@ -10,7 +10,11 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::ui::Ui,
     hits::ClickTarget,
-    view::{column, controls::BoxedValue, wrapped_rows},
+    view::{
+        controls::BoxedValue,
+        scrolled_rows::{ScrolledRows, Visible},
+        wrapped_rows,
+    },
 };
 
 pub(crate) mod button_row;
@@ -125,10 +129,11 @@ impl StatefulWidget for ItemList {
             .collect();
         let scrolled_to = Some(self.position.index());
         let shown = self.rows.iter().position(|row| row.index() == scrolled_to);
-        let places = column::places(area, &heights, shown.unwrap_or(0));
+        let scrolled =
+            ScrolledRows::stacked(area, heights.iter().copied()).showing_row(shown.unwrap_or(0));
 
-        for ((row, &height), place) in self.rows.into_iter().zip(&heights).zip(places) {
-            let Some(place) = place else {
+        for (at, (row, &height)) in self.rows.into_iter().zip(&heights).enumerate() {
+            let Some(Visible { place, .. }) = scrolled.visible_row(at) else {
                 continue;
             };
             let is_cut_off = place.height < height && place.y > area.y;

@@ -18,7 +18,6 @@ use crate::{
     pictures::{Held, PictureKey},
 };
 
-mod column;
 pub(crate) mod command_palette;
 pub(crate) mod controls;
 mod crumbs;
@@ -31,6 +30,7 @@ pub(crate) mod play;
 pub(crate) mod popup;
 pub(crate) mod project;
 pub(crate) mod results;
+mod scrolled_rows;
 mod spinner;
 pub(crate) mod tab_strip;
 pub(crate) mod text;

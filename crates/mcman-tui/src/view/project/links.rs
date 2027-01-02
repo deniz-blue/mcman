@@ -12,7 +12,10 @@ use crate::{
     app::{App, ProjectFocus},
     hits::ClickTarget,
     icons::Icon,
-    view::{column, wrapped_rows},
+    view::{
+        scrolled_rows::{ScrolledRows, Visible},
+        wrapped_rows,
+    },
 };
 
 const GAP: u16 = 2;
@@ -79,18 +82,15 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let names = rows.iter().map(|row| row.name.width()).max();
     let names = names.unwrap_or(0) as u16 + GAP;
     let address_width = area.width.saturating_sub(names + 1).max(1);
-    let heights: Vec<u16> = rows
-        .iter()
-        .map(|row| {
-            let text = Paragraph::new(row.address.as_str()).wrap(Wrap { trim: true });
+    let heights = rows.iter().map(|row| {
+        let text = Paragraph::new(row.address.as_str()).wrap(Wrap { trim: true });
 
-            wrapped_rows(&text, address_width)
-        })
-        .collect();
-    let places = column::places(area, &heights, selected);
+        wrapped_rows(&text, address_width)
+    });
+    let scrolled = ScrolledRows::stacked(area, heights).showing_row(selected);
 
-    for (index, (row, place)) in rows.into_iter().zip(places).enumerate() {
-        let Some(place) = place else {
+    for (index, row) in rows.into_iter().enumerate() {
+        let Some(Visible { place, .. }) = scrolled.visible_row(index) else {
             continue;
         };
         if let Some(highlight) = app.ui.highlight_of(place, index == selected && is_focused) {
