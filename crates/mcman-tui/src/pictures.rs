@@ -229,6 +229,14 @@ impl Pictures {
         self.held.insert(key, held);
     }
 
+    pub(crate) fn fail_the_loading(&mut self) {
+        for held in self.held.values_mut() {
+            if matches!(held, Held::Loading) {
+                *held = Held::Failed;
+            }
+        }
+    }
+
     pub fn mark_shown_empty(&mut self, url: &str) {
         self.shown_empty.insert(url.to_owned());
     }

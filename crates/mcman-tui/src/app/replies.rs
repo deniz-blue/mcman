@@ -15,6 +15,12 @@ impl App {
                 if let Some(session) = self.session_mut() {
                     session.forget_what_was_asked_for();
                 }
+                self.pack.looked_up.lookups.clear();
+                self.ui.pictures.fail_the_loading();
+                self.pack
+                    .disk
+                    .fail_the_unfinished_reads(FAILED_UNEXPECTEDLY);
+                self.redraw_disk();
                 self.ui.complain(format!(
                     "{FAILED_UNEXPECTEDLY}, your changes are still here: {message}"
                 ));

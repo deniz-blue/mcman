@@ -37,6 +37,12 @@ impl Disk {
         self.counts.get(folder)?.as_ref()
     }
 
+    pub(crate) fn fail_the_unfinished_reads(&mut self, problem: &str) {
+        fail_the_unfinished(&mut self.listings, problem);
+        fail_the_unfinished(&mut self.counts, problem);
+        fail_the_unfinished(&mut self.sizes, problem);
+    }
+
     pub fn forget_what_was_read(&mut self) {
         self.listings.clear();
         self.counts.clear();
@@ -48,6 +54,12 @@ impl Disk {
             Some(Err(problem)) => Some(problem),
             _ => None,
         }
+    }
+}
+
+fn fail_the_unfinished<T>(reads: &mut HashMap<PathBuf, Option<Result<T, String>>>, problem: &str) {
+    for read in reads.values_mut() {
+        read.get_or_insert_with(|| Err(problem.to_owned()));
     }
 }
 
