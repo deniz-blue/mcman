@@ -2826,7 +2826,6 @@ dependencies = [
  "serde_json",
  "strum",
  "tempfile",
- "thiserror 2.0.24",
  "tokio",
  "url",
  "walkdir",

@@ -114,7 +114,7 @@ pub enum EditError {
     IntoItself,
     #[error("`{0}` already exists")]
     AlreadyExists(String),
-    #[error("`{0}` was changed on disk in the same place, quit and open it again")]
+    #[error("`{0}` changed on disk since it was opened, quit and open it again")]
     ChangedOnDisk(String),
     #[error("{0}")]
     Invalid(String),

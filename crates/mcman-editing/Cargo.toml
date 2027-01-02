@@ -36,7 +36,6 @@ path-clean.workspace = true
 reqwest-middleware.workspace = true
 serde.workspace = true
 strum = { version = "0.28", features = ["derive"] }
-thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
 url = "2"
 zip.workspace = true

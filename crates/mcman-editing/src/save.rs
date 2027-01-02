@@ -2,11 +2,11 @@ use std::{
     collections::BTreeMap,
     fs::File,
     io::{BufWriter, Write},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 use mcman_edit::{
-    instance::DISABLED_SUFFIX, kdl::KdlPack, FileContents, FileRewrite, PackDocument,
+    instance::DISABLED_SUFFIX, kdl::KdlPack, EditError, FileContents, FileRewrite, PackDocument,
 };
 use mcman_io::{
     folder_or_zip::FolderOrZip,
@@ -16,8 +16,7 @@ use mcman_io::{
 };
 use mcman_model::lockfile::{lockfile_path, Lockfile};
 use mcman_output::TaskHandle;
-use miette::{bail, miette, Diagnostic, IntoDiagnostic, Result};
-use thiserror::Error;
+use miette::{bail, miette, IntoDiagnostic, Result};
 use url::Url;
 use zip::{write::FileOptions, DateTime, ZipWriter};
 
@@ -31,12 +30,6 @@ use mcman_resolve::{
     resolve_all,
     reuse::{has_entry_named, LockfileReuse},
 };
-
-#[derive(Debug, Error, Diagnostic)]
-pub enum SaveError {
-    #[error("`{}` changed on disk since it was opened", .0.display())]
-    ChangedOnDisk(PathBuf),
-}
 
 pub struct SavePlan {
     pub changes: Vec<FileRewrite>,
@@ -66,10 +59,10 @@ pub async fn plan_save(
             .map(KdlPack::entries_to_resolve_again)
             .unwrap_or_default();
         if !changes.is_empty() || !again.is_empty() {
-            match lock_change(ctx, path, manifest.text().to_owned(), again).await {
-                Ok(locked) => {
-                    changes.extend(locked.change);
-                    lock_problem = locked.problem;
+            match plan_lockfile(ctx, path, manifest.text().to_owned(), again).await {
+                Ok(lockfile) => {
+                    changes.extend(lockfile.changes);
+                    lock_problem = lockfile.lock_problem;
                 }
                 Err(report) => {
                     let causes = with_causes(&report);
@@ -85,17 +78,12 @@ pub async fn plan_save(
     })
 }
 
-struct LockChange {
-    change: Option<FileRewrite>,
-    problem: Option<LockProblem>,
-}
-
-async fn lock_change(
+async fn plan_lockfile(
     ctx: &AppContext,
     manifest_path: &Path,
     text: String,
     again: Vec<String>,
-) -> Result<LockChange> {
+) -> Result<SavePlan> {
     let project = Project::from_text(manifest_path.to_owned(), text)?;
     let again: Vec<String> = again
         .into_iter()
@@ -121,7 +109,8 @@ async fn lock_change(
     };
     let resolution = resolve_all(ctx, &project, &held, &reuse, &TaskHandle::silent()).await?;
     let broken = resolution.broken;
-    let problem = (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.summaries()));
+    let lock_problem =
+        (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.summaries()));
     let lockfile = resolution.lockfile;
     let change = (lockfile != held).then(|| FileRewrite {
         path,
@@ -129,7 +118,10 @@ async fn lock_change(
         after: Some(FileContents::Text(lockfile.to_json())),
     });
 
-    Ok(LockChange { change, problem })
+    Ok(SavePlan {
+        changes: change.into_iter().collect(),
+        lock_problem,
+    })
 }
 
 async fn fetch_downloads(ctx: &AppContext, changes: &mut [FileRewrite]) -> Result<()> {
@@ -198,7 +190,8 @@ pub async fn write_changes(changes: &[FileRewrite]) -> Result<()> {
         let name = destination.file_name().unwrap_or_default();
         let mut disk = FolderOrZip::Folder(folder.to_owned());
         if !is_as_before(&mut disk, &name.to_string_lossy(), change)? {
-            return Err(SaveError::ChangedOnDisk(change.path.clone()).into());
+            return Err(EditError::ChangedOnDisk(change.path.display().to_string()))
+                .into_diagnostic();
         }
         destinations.push(destination);
     }
@@ -248,7 +241,7 @@ fn rewrite(path: &Path, output: File, changes: &[FileRewrite]) -> Result<()> {
         let name = change.path.strip_prefix(path).into_diagnostic()?;
         let name = name.to_string_lossy().into_owned();
         if !is_as_before(&mut source, &name, change)? {
-            return Err(SaveError::ChangedOnDisk(path.to_owned()).into());
+            return Err(EditError::ChangedOnDisk(path.display().to_string())).into_diagnostic();
         }
         wanted.insert(name, change);
     }
