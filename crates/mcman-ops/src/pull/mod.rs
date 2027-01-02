@@ -1,10 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use mcman_edit::kdl::KdlPack;
-use mcman_io::{
-    fs::{canonicalize_if_exists, read_text},
-    location::Location,
-};
+use mcman_io::{fs::canonicalize_if_exists, location::Location};
 use mcman_mmc::Instance;
 use mcman_model::manifest::TargetType;
 use mcman_output::TaskReporter;
@@ -146,7 +143,7 @@ pub async fn find_changes(
     let kind = flat.target.kind;
     check_holds_a_folder(&target, kind, &built.folder)?;
 
-    let manifest = read_text(&project.manifest_path).await?;
+    let manifest = project.source.inner().clone();
     let targets = resolve_lockfile(ctx, project, reporter)
         .await?
         .targets_unless_broken(&target)?;

@@ -4,7 +4,7 @@ use kdl::KdlNode;
 use mcman_kdl::{DecodeError, KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{Addon, AddonKind, AddonMeta, AddonSource},
-    manifest::{Line, Package, TargetMeta},
+    manifest::{Line, Manifest, Package, TargetMeta},
 };
 use mcman_types::Side;
 
@@ -107,6 +107,10 @@ impl KdlPack {
 
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    pub fn parsed_manifest(&self) -> &Manifest {
+        &self.analysis.read.manifest
     }
 
     pub fn entry_at(&self, byte_offset: usize) -> Option<EntryId> {

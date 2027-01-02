@@ -14,7 +14,7 @@ use mcman_io::{
     location::Location,
     staged_file::StagedFile,
 };
-use mcman_model::lockfile::lockfile_path;
+use mcman_model::lockfile::{lockfile_path, Lockfile};
 use mcman_output::TaskHandle;
 use miette::{bail, miette, Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
@@ -30,7 +30,6 @@ use mcman_resolve::{
     project::Project,
     resolve_all,
     reuse::{has_entry_named, LockfileReuse},
-    update::load_lockfile,
 };
 
 #[derive(Debug, Error, Diagnostic)]
@@ -61,13 +60,13 @@ pub async fn plan_save(
     fetch_downloads(ctx, &mut changes).await?;
     let mut lock_problem = None;
 
-    if let PackFile::Manifest(path) = file {
+    if let (PackFile::Manifest(path), Some(manifest)) = (file, on_disk.manifest()) {
         let again = document
             .manifest()
             .map(KdlPack::entries_to_resolve_again)
             .unwrap_or_default();
         if !changes.is_empty() || !again.is_empty() {
-            match lock_change(ctx, path, &changes, again).await {
+            match lock_change(ctx, path, manifest.text().to_owned(), again).await {
                 Ok(locked) => {
                     changes.extend(locked.change);
                     lock_problem = locked.problem;
@@ -94,14 +93,9 @@ struct LockChange {
 async fn lock_change(
     ctx: &AppContext,
     manifest_path: &Path,
-    changes: &[FileRewrite],
+    text: String,
     again: Vec<String>,
 ) -> Result<LockChange> {
-    let first = changes.first().and_then(|change| change.after.as_ref());
-    let text = match first.and_then(FileContents::text) {
-        Some(text) => text.to_owned(),
-        None => mcman_io::fs::read_text(manifest_path).await?,
-    };
     let project = Project::from_text(manifest_path.to_owned(), text)?;
     let again: Vec<String> = again
         .into_iter()
@@ -115,7 +109,11 @@ async fn lock_change(
         .collect();
     let path = lockfile_path(manifest_path);
     let before = read_text_if_exists(&path).await?;
-    let held = load_lockfile(manifest_path).await?.unwrap_or_default();
+    let held = match &before {
+        Some(text) => Lockfile::parse(&path.to_string_lossy(), text)?,
+        None => None,
+    };
+    let held = held.unwrap_or_default();
     let reuse = if again.is_empty() {
         LockfileReuse::Prefer
     } else {

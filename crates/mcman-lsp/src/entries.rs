@@ -35,10 +35,13 @@ impl PackEntries {
     }
 
     pub async fn look_up(context: &AppContext, document: &Document) -> Option<Self> {
-        let mut read = Self::read(document)?;
-        read.versions = look_up(context, &read.header, &read.entries).await.ok()?;
+        Self::read(document)?.with_published_versions(context).await
+    }
 
-        Some(read)
+    pub async fn with_published_versions(mut self, context: &AppContext) -> Option<Self> {
+        self.versions = look_up(context, &self.header, &self.entries).await.ok()?;
+
+        Some(self)
     }
 
     pub fn header(&self) -> &PackHeader {

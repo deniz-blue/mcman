@@ -5,7 +5,7 @@ use mcman_editing::{
 };
 use mcman_kdl::{EntryDescription, KdlNamedNode, ValueKind};
 use mcman_kdl_lsp::{CompletionSite, Document};
-use mcman_model::{addons::Addon, manifest::Manifest, value::ModelValue};
+use mcman_model::{addons::Addon, value::ModelValue};
 use mcman_resolve::context::AppContext;
 
 use crate::{entries::PackEntries, lookups, pack::Surroundings};
@@ -18,14 +18,12 @@ pub async fn about(
     if place.node.name != Addon::NODE_NAME || !is_about_the_addon(place) {
         return None;
     }
-    let addon = PackEntries::read(document)?
-        .at(place.node.range.start)?
-        .addon()?
-        .clone();
+    let entries = PackEntries::read(document)?;
+    let addon = entries.at(place.node.range.start)?.addon()?.clone();
     let described = describer(&addon);
     let info = described.info(context).await.ok()?;
     let version = if let Some(project) = lookups::modrinth_project(&place.node) {
-        Some(newer_releases(context, document, place, &project.text).await)
+        Some(newer_releases(context, entries, place, &project.text).await)
     } else {
         let held = described.version_info(context).await.ok().flatten();
         held.map(|held| held_version(&held))
@@ -64,12 +62,11 @@ fn names_the_addon(entry: &EntryDescription) -> bool {
 
 async fn newer_releases(
     context: &AppContext,
-    document: &Document,
+    entries: PackEntries,
     place: &CompletionSite,
     project: &str,
 ) -> String {
-    let manifest = Manifest::read_text(&document.text).manifest;
-    let surroundings = Surroundings::of(&manifest, place.node.range.start);
+    let surroundings = Surroundings::of(entries.pack().parsed_manifest(), place.node.range.start);
     let releases = lookups::releases(context, &surroundings, &place.node, project)
         .await
         .unwrap_or_default();
@@ -78,7 +75,7 @@ async fn newer_releases(
         .await
         .ok()
         .flatten();
-    let entries = PackEntries::look_up(context, document).await;
+    let entries = entries.with_published_versions(context).await;
     let update = entries.as_ref().and_then(|entries| {
         let entry = entries.at(place.node.range.start)?;
 
