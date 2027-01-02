@@ -17,8 +17,8 @@ use crate::{
     entry_name,
     files::{FilesByPath, PackFiles},
     modpack::{
-        check_project_is_new, file_entry, file_name, folder_at, in_pack, is_override, joined, json,
-        pack_fields, set_pack_field, PackField,
+        check_project_is_new, file_entry, file_name, folder_at, in_pack, is_listed_at, is_override,
+        is_same_path, joined, json, pack_fields, set_pack_field, PackField,
     },
     Actions, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents, FileRewrite,
     InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
@@ -233,7 +233,9 @@ impl PackweaveDocument {
                 .find(|file| file.path.to_string() == path)?
                 .side
         };
-        let side = manifest.override_sides.get(inside).copied().or_else(listed);
+        let side = key_written_for(manifest.override_sides.keys(), inside)
+            .map(|key| manifest.override_sides[key])
+            .or_else(listed);
 
         match side? {
             PackweaveSide::Client => Some(Side::Client),
@@ -305,9 +307,13 @@ impl PackweaveDocument {
                 .or_insert_with(|| Value::Object(Map::new()));
             let sides = json::object(sides, "overrideSides")?;
             match written {
-                Some(side) => sides.insert(inside.to_owned(), json!(PackweaveSide::from(side))),
-                None => sides.shift_remove(inside),
-            };
+                Some(side) => {
+                    let key = key_written_for(sides.keys(), inside).cloned();
+                    let key = key.unwrap_or_else(|| inside.to_owned());
+                    sides.insert(key, json!(PackweaveSide::from(side)));
+                }
+                None => sides.retain(|key, _| !is_same_path(key, inside)),
+            }
 
             Ok(())
         })
@@ -400,6 +406,15 @@ impl PackweaveDocument {
     }
 }
 
+fn key_written_for<'a>(
+    mut keys: impl Iterator<Item = &'a String> + Clone,
+    path: &str,
+) -> Option<&'a String> {
+    keys.clone()
+        .find(|key| *key == path)
+        .or_else(|| keys.find(|key| is_same_path(key, path)))
+}
+
 fn inside_overrides(path: &str) -> Option<&str> {
     path.strip_prefix(OVERRIDES_FOLDER)?.strip_prefix('/')
 }
@@ -435,11 +450,8 @@ fn refresh_index(before: &FilesByPath, after: &mut FilesByPath) -> Result<(), Ed
 
     json::change(after, INDEX_JSON, |index| {
         let files = json::array(index, "files")?;
-        let at = |files: &[Value], path: &str| {
-            files
-                .iter()
-                .position(|file| file["path"].as_str() == Some(path))
-        };
+        let at =
+            |files: &[Value], path: &str| files.iter().position(|file| is_listed_at(file, path));
 
         for (path, sha1, is_new) in changed {
             match (at(files, &path), sha1) {

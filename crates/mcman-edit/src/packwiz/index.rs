@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
 use mcman_modpack::packwiz::{PackwizIndex, PackwizPack, INDEX_TOML, PACK_TOML};
 use toml_edit::{value, ArrayOfTables, DocumentMut, Item, Table};
 
@@ -73,12 +73,16 @@ fn relisted(
     files: &BTreeMap<String, FileContents>,
     format: ChecksumAlgorithm,
 ) -> Result<ArrayOfTables, EditError> {
-    let held: BTreeMap<&str, &Table> = index
+    let held: BTreeMap<RelativePath, &Table> = index
         .get("files")
         .and_then(Item::as_array_of_tables)
         .into_iter()
         .flatten()
-        .filter_map(|table| Some((table.get("file")?.as_str()?, table)))
+        .filter_map(|table| {
+            let file = RelativePath::parse(table.get("file")?.as_str()?).ok()?;
+
+            Some((file, table))
+        })
         .collect();
     let mut listed = ArrayOfTables::new();
 
@@ -91,7 +95,10 @@ fn relisted(
             FileContents::Digest(hash) => hash.clone(),
             FileContents::Download { .. } => return Err(EditError::Unsupported),
         };
-        let mut table = match held.get(path.as_str()) {
+        let mut table = match RelativePath::parse(path)
+            .ok()
+            .and_then(|path| held.get(&path))
+        {
             Some(table) => (*table).clone(),
             None => new_table(path),
         };

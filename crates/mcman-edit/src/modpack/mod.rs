@@ -2,6 +2,7 @@ use kdl::KdlValue;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
+use serde_json::Value;
 
 use crate::{files::FilesByPath, EditError};
 use crate::{Entry, EntryField, EntryId, FieldKind, InsertionPoint, Item, NewAddon};
@@ -126,6 +127,19 @@ pub(crate) fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Resul
     } else {
         Ok(())
     }
+}
+
+fn is_same_path(written: &str, path: &str) -> bool {
+    matches!(
+        (RelativePath::parse(written), RelativePath::parse(path)),
+        (Ok(written), Ok(path)) if written == path
+    )
+}
+
+fn is_listed_at(listed: &Value, path: &str) -> bool {
+    listed["path"]
+        .as_str()
+        .is_some_and(|written| is_same_path(written, path))
 }
 
 fn inside_the_pack(path: &str) -> Result<(), EditError> {

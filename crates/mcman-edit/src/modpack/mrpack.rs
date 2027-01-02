@@ -14,7 +14,7 @@ use crate::{
     files::{FilesByPath, PackFiles},
     modpack::{
         check_project_is_new, file_entry, file_name, folder_at, in_pack, inside_the_pack,
-        is_override, joined, json, pack_fields, set_pack_field, PackField,
+        is_listed_at, is_override, joined, json, pack_fields, set_pack_field, PackField,
     },
     Actions, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileRewrite, InsertionPoint,
     Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
@@ -94,7 +94,7 @@ impl MrpackDocument {
         json::change(&mut self.files.current, INDEX_NAME, |index| {
             let file = json::array(index, "files")?
                 .iter_mut()
-                .find(|file| file["path"].as_str() == Some(&id.0))
+                .find(|file| is_listed_at(file, &id.0))
                 .ok_or(EditError::Unsupported)?;
 
             change(json::object(file, "files")?)
@@ -153,7 +153,7 @@ impl MrpackDocument {
         }
 
         json::change(&mut self.files.current, INDEX_NAME, |index| {
-            json::array(index, "files")?.retain(|file| file["path"].as_str() != Some(&id.0));
+            json::array(index, "files")?.retain(|file| !is_listed_at(file, &id.0));
 
             Ok(())
         })
@@ -216,7 +216,9 @@ impl MrpackDocument {
             .ok_or_else(|| no_size(&release.version_number))?;
 
         self.change_file(id, |file| {
-            file.insert("path".to_owned(), path.clone().into());
+            if path != id.0 {
+                file.insert("path".to_owned(), path.clone().into());
+            }
             file.insert("hashes".to_owned(), hashes);
             file.insert("downloads".to_owned(), json!([release.url]));
             file.insert("fileSize".to_owned(), size.into());

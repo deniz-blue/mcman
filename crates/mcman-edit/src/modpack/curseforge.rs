@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{curseforge::CurseForgeAddon, AddonSource};
 use mcman_modpack::curseforge::{
     CurseForgeManifest, CurseForgeManifestFile, CurseForgeManifestType, MANIFEST_NAME,
@@ -66,9 +67,11 @@ impl CurseForgeDocument {
     }
 
     fn overrides(&self) -> String {
-        let written = self.manifest().map(|manifest| manifest.overrides);
-
-        written.unwrap_or_default().trim_end_matches('/').to_owned()
+        self.manifest()
+            .and_then(|manifest| RelativePath::parse(&manifest.overrides).ok())
+            .filter(|folder| !folder.is_root())
+            .map(|folder| folder.to_string())
+            .unwrap_or_default()
     }
 
     fn change_listed(
