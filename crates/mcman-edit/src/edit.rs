@@ -45,8 +45,8 @@ pub struct Addition {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum VersionChange {
-    Update(ProjectVersion),
-    Pin(ProjectVersion),
+    Update(Box<ProjectVersion>),
+    Pin(Box<ProjectVersion>),
     Unpin,
 }
 

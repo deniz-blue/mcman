@@ -43,7 +43,7 @@ fn update(entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
     let title = format!("Update {} to {}", entry.name, release.number);
     let edit = Edit::ChangeVersion {
         id: entry.id.clone(),
-        change: VersionChange::Update(release),
+        change: VersionChange::Update(Box::new(release)),
     };
 
     action(entries, title, vec![edit])
@@ -56,7 +56,7 @@ fn update_all(entries: &PackEntries) -> Option<QuickFix> {
         .filter_map(|entry| {
             Some(Edit::ChangeVersion {
                 id: entry.id.clone(),
-                change: VersionChange::Update(entries.update_for(entry)?.clone()),
+                change: VersionChange::Update(Box::new(entries.update_for(entry)?.clone())),
             })
         })
         .collect();
@@ -90,7 +90,7 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
     let title = format!("Pin {} to {}", entry.name, found.version.number);
     let edit = Edit::ChangeVersion {
         id: entry.id.clone(),
-        change: VersionChange::Pin(found.version),
+        change: VersionChange::Pin(Box::new(found.version)),
     };
 
     action(entries, title, vec![edit])

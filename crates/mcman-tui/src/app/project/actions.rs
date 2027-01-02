@@ -84,9 +84,9 @@ impl App {
         match view.entry_shown(&self.pack) {
             Some(entry) => {
                 let change = if self.pack.document.actions(&entry).update {
-                    VersionChange::Update(release)
+                    VersionChange::Update(Box::new(release))
                 } else {
-                    VersionChange::Pin(release)
+                    VersionChange::Pin(Box::new(release))
                 };
                 self.edit(&Edit::ChangeVersion {
                     id: entry.id,

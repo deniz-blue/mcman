@@ -156,9 +156,9 @@ pub fn set_version(pack: &mut KdlPack, id: EntryId, release: &ProjectVersion) ->
         .is_pinned();
     let release = release.clone();
     let change = if is_pinned {
-        VersionChange::Update(release)
+        VersionChange::Update(Box::new(release))
     } else {
-        VersionChange::Pin(release)
+        VersionChange::Pin(Box::new(release))
     };
     apply(pack, &Edit::ChangeVersion { id, change })?;
 

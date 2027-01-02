@@ -189,7 +189,7 @@ impl App {
             .into_iter()
             .map(|(id, release)| Edit::ChangeVersion {
                 id,
-                change: VersionChange::Update(release),
+                change: VersionChange::Update(Box::new(release)),
             });
         self.ui.notice = None;
         let changed = self.edit_all(edits);
