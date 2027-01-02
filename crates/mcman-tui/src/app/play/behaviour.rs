@@ -1,5 +1,5 @@
 use mcman_edit::EntryId;
-use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
+use ratatui::{layout::Rect, Frame};
 use tui_input::Input;
 
 use crate::{
@@ -7,26 +7,12 @@ use crate::{
         crumbs::{crumb, Crumb, Go},
         movement::{Movable, Movement},
         pack::KnownPack,
-        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest},
+        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageRequest},
         ui::Ui,
         App, PlayPage, PlayView,
     },
-    view::{
-        footer::{play_hints, Hints},
-        play,
-    },
+    view::play,
 };
-
-impl PageKeys for PlayPage {
-    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::in_app(move |app| app.on_play_key(key)))
-    }
-
-    fn footer_hints(&self, app: &App, hints: &mut Hints) {
-        play_hints(app, hints);
-        hints.back();
-    }
-}
 
 impl PageBehaviour for PlayPage {
     fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {

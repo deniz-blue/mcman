@@ -1,6 +1,6 @@
 use mcman_model::addons::AddonSource;
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use tui_input::{Input, InputRequest};
 
 use crate::app::{AddFocus, AfterSaving, App, Page, SAVING};
 
@@ -75,14 +75,6 @@ impl App {
         if !(names_an_addon && self.open_typed_address()) {
             self.typed_into_add(names_an_addon);
         }
-    }
-
-    pub(crate) fn type_into_focused_input(&mut self, key: KeyEvent) {
-        self.edit_focused_input(|input| {
-            input
-                .handle_event(&Event::Key(key))
-                .is_some_and(|changed| changed.value)
-        });
     }
 
     fn edit_focused_input(&mut self, edit: impl FnOnce(&mut Input) -> bool) {

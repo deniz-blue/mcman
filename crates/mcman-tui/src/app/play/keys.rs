@@ -1,11 +1,99 @@
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
+use tui_input::backend::crossterm::EventHandler;
 
 use mcman_ops::play::own_files::OwnFilesAnswer;
 
-use crate::app::{
-    play::{ChoiceRow, Chooser, PlayAction, PlayFocus, PlaySession, PlayView},
-    App, HelpPage, Page,
+use crate::{
+    app::{
+        pack::KnownPack,
+        pages::{PageKeys, PageRequest},
+        play::{ChoiceRow, Chooser, PlayAction, PlayFocus, PlaySession, PlayView},
+        ui::Ui,
+        App, HelpPage, Page, PlayPage,
+    },
+    view::footer::{play_hints, Hints},
 };
+
+impl PageKeys for PlayPage {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+        ui.notice = None;
+        match &mut self.view {
+            PlayView::Choosing(chooser) => chooser.press(key),
+            PlayView::Playing(session) => session.press(key),
+            PlayView::Listing | PlayView::Unavailable(_) => {
+                matches!(key.code, KeyCode::Esc | KeyCode::Backspace).then_some(PageRequest::Back)
+            }
+        }
+    }
+
+    fn footer_hints(&self, app: &App, hints: &mut Hints) {
+        play_hints(app, hints);
+        hints.back();
+    }
+}
+
+impl Chooser {
+    fn press(&mut self, key: KeyEvent) -> Option<PageRequest> {
+        let is_unfiltered = self.filter.value().is_empty();
+        match key.code {
+            KeyCode::Esc if !is_unfiltered => {
+                self.filter.reset();
+                self.select_the_first_match();
+            }
+            KeyCode::Esc => return Some(PageRequest::LeaveTheChooser),
+            KeyCode::Backspace if is_unfiltered => return Some(PageRequest::LeaveTheChooser),
+            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => return None,
+            KeyCode::Enter => return Some(PageRequest::TakeTheChooserRow),
+            KeyCode::Right if matches!(self.current(), Some(ChoiceRow::OtherVersions(_))) => {
+                self.shows_others = true;
+            }
+            _ => {
+                let changed = self.filter.handle_event(&Event::Key(key));
+                if changed.is_some_and(|changed| changed.value) {
+                    self.select_the_first_match();
+                }
+            }
+        }
+
+        Some(PageRequest::Nothing)
+    }
+}
+
+impl PlaySession {
+    fn press(&mut self, key: KeyEvent) -> Option<PageRequest> {
+        match key.code {
+            KeyCode::Esc | KeyCode::Backspace => return Some(PageRequest::Back),
+            KeyCode::Char('?') => {
+                let help = Page::Help(Box::new(HelpPage::default()));
+
+                return Some(PageRequest::Open(help));
+            }
+            KeyCode::Char('K') => return Some(PageRequest::KillTheGame),
+            KeyCode::Enter => return Some(PageRequest::ActivatePlayFocus),
+            KeyCode::Up | KeyCode::Down | KeyCode::Char('k' | 'j') => return None,
+            KeyCode::Right | KeyCode::Char('l') => {
+                if !self.unfold(true) {
+                    self.move_across(1);
+                }
+            }
+            KeyCode::Left | KeyCode::Char('h') => {
+                if !self.unfold(false) {
+                    self.move_across(-1);
+                }
+            }
+            KeyCode::Char(' ') => match self.selected() {
+                Some(focus @ (PlayFocus::Change(_) | PlayFocus::File(_))) => {
+                    self.cursor = Some(focus.clone());
+                    self.toggle(&focus);
+                }
+                _ => return Some(PageRequest::ActivatePlayFocus),
+            },
+            _ => {}
+        }
+
+        Some(PageRequest::Nothing)
+    }
+}
 
 impl App {
     pub(crate) fn activate_play_focus(&mut self) {
@@ -43,18 +131,6 @@ impl App {
     fn open_the_backup(&mut self) {
         let folder = self.session().and_then(|session| session.backup.clone());
         self.ui.open_folder(folder);
-    }
-
-    pub(crate) fn on_play_key(&mut self, key: KeyEvent) {
-        self.ui.notice = None;
-        match self.play_page().map(|page| &page.view) {
-            Some(PlayView::Choosing(_)) => self.on_choosing_key(key),
-            Some(PlayView::Playing(_)) => self.on_playing_key(key),
-            _ => match key.code {
-                KeyCode::Esc | KeyCode::Backspace => self.back(),
-                code => self.move_by_key(code),
-            },
-        }
     }
 
     pub(crate) fn click_play_focus(&mut self, focus: &PlayFocus) {
@@ -110,67 +186,9 @@ impl App {
         }
     }
 
-    fn on_choosing_key(&mut self, key: KeyEvent) {
-        let Some(chooser) = self.chooser_mut() else {
-            return;
-        };
-        match key.code {
-            KeyCode::Esc if !chooser.filter.value().is_empty() => {
-                chooser.filter.reset();
-                chooser.select_the_first_match();
-            }
-            KeyCode::Esc => self.leave_the_chooser(),
-            KeyCode::Backspace if chooser.filter.value().is_empty() => self.leave_the_chooser(),
-            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
-                self.move_by_key(key.code);
-            }
-            KeyCode::Enter => self.take_choice(),
-            KeyCode::Right if matches!(chooser.current(), Some(ChoiceRow::OtherVersions(_))) => {
-                chooser.shows_others = true;
-            }
-            _ => self.type_into_focused_input(key),
-        }
-    }
-
-    fn leave_the_chooser(&mut self) {
+    pub(crate) fn leave_the_chooser(&mut self) {
         if !self.keep_the_instance() {
             self.back();
-        }
-    }
-
-    fn on_playing_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Esc | KeyCode::Backspace => return self.back(),
-            KeyCode::Char('?') => return self.open_page(Page::Help(Box::new(HelpPage::default()))),
-            KeyCode::Char('K') => return self.kill_the_game(),
-            KeyCode::Enter => return self.activate_play_focus(),
-            KeyCode::Up | KeyCode::Down | KeyCode::Char('k' | 'j') => {
-                return self.move_by_key(key.code);
-            }
-            _ => {}
-        }
-        let Some(session) = self.session_mut() else {
-            return;
-        };
-        match key.code {
-            KeyCode::Right | KeyCode::Char('l') => {
-                if !session.unfold(true) {
-                    session.move_across(1);
-                }
-            }
-            KeyCode::Left | KeyCode::Char('h') => {
-                if !session.unfold(false) {
-                    session.move_across(-1);
-                }
-            }
-            KeyCode::Char(' ') => match session.selected() {
-                Some(focus @ (PlayFocus::Change(_) | PlayFocus::File(_))) => {
-                    session.cursor = Some(focus.clone());
-                    session.toggle(&focus);
-                }
-                _ => self.activate_play_focus(),
-            },
-            _ => {}
         }
     }
 }

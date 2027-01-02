@@ -53,6 +53,10 @@ pub(crate) enum PageRequest {
     BackAndRun(&'static UserCommand),
     RunOnTheOpenedEntry(&'static UserCommand),
     ActOnEntryPageRow(usize),
+    LeaveTheChooser,
+    TakeTheChooserRow,
+    KillTheGame,
+    ActivatePlayFocus,
     SetField {
         entry: EntryId,
         field: String,
@@ -148,6 +152,10 @@ impl App {
                     self.act_on_page_row(&entry, index);
                 }
             }
+            PageRequest::LeaveTheChooser => self.leave_the_chooser(),
+            PageRequest::TakeTheChooserRow => self.take_choice(),
+            PageRequest::KillTheGame => self.kill_the_game(),
+            PageRequest::ActivatePlayFocus => self.activate_play_focus(),
             PageRequest::SetField {
                 entry,
                 field,
