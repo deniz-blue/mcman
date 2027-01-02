@@ -6,7 +6,10 @@ use std::{
 
 use zip::ZipArchive;
 
-use crate::{checksum::ChecksumAlgorithm, fs::FsError};
+use crate::{
+    checksum::ChecksumAlgorithm,
+    fs::{path_inside, FsError},
+};
 
 pub const FILE_DIGEST: ChecksumAlgorithm = ChecksumAlgorithm::Sha256;
 
@@ -47,7 +50,8 @@ impl FolderOrZip {
         match self {
             Self::Folder(folder) => {
                 let path = folder.join(name);
-                let (file, size) = File::open(&path)
+                let (file, size) = path_inside(folder, name)
+                    .and_then(File::open)
                     .and_then(|file| file.metadata().map(|found| (file, found.len())))
                     .map_err(FsError::wrap("could not read", path))?;
 

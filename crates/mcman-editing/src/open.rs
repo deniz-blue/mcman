@@ -94,7 +94,9 @@ fn packwiz_ignore(root: &Path) -> Result<PackwizIgnore> {
     let ignore_file = root.join(PACKWIZ_IGNORE);
 
     Ok(if ignore_file.is_file() {
-        PackwizIgnore::new(&read_text(&ignore_file)?)
+        let bytes = FolderOrZip::Folder(root.to_owned()).read(PACKWIZ_IGNORE)?;
+
+        PackwizIgnore::new(&String::from_utf8(bytes).into_diagnostic()?)
     } else {
         PackwizIgnore::new("")
     })

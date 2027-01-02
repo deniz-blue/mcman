@@ -10,7 +10,7 @@ use tempfile::NamedTempFile;
 use thiserror::Error;
 use walkdir::{DirEntry, WalkDir};
 
-use crate::staged_file::StagedFile;
+use crate::{relative_path::RelativePath, staged_file::StagedFile};
 
 #[derive(Debug, Error, Diagnostic)]
 #[error("{action} `{}`", .path.display())]
@@ -275,6 +275,26 @@ fn walked_files(
                 Some(Err(FsError::wrap("could not read", path)(error.into())))
             }
         })
+}
+
+pub fn path_inside(folder: &Path, name: &str) -> io::Result<PathBuf> {
+    let found = folder.join(RelativePath::parse(name).map_err(io::Error::other)?);
+    let Ok(target) = std::fs::canonicalize(&found) else {
+        return Ok(found);
+    };
+    let folder = if folder.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        folder
+    };
+    if target.starts_with(std::fs::canonicalize(folder)?) {
+        return Ok(found);
+    }
+
+    Err(io::Error::other(format!(
+        "it links to `{}`, outside the pack's folder",
+        target.display()
+    )))
 }
 
 #[derive(Debug)]

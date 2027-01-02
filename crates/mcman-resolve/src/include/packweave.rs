@@ -41,7 +41,7 @@ pub(super) async fn read(
     let reader = PackweavePackReader::parse(fetched.location, &fetched.bytes)?;
     let index = reader.fetch_index(&app.cached_http).await?;
     let index_bytes = pack_location
-        .join(INDEX_JSON)?
+        .file_beside(INDEX_JSON)?
         .read_bytes(&app.cached_http)
         .await?;
     let index_file = File {

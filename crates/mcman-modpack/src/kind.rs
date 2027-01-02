@@ -5,7 +5,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_io::fs::{files_found_by, paths_in, read, slashed_name};
+use mcman_io::{
+    folder_or_zip::FolderOrZip,
+    fs::{files_found_by, path_inside, paths_in, slashed_name, FsError},
+    relative_path::RelativePath,
+};
 use mcman_model::manifest::PackFormat;
 use mcman_types::Side;
 use miette::{IntoDiagnostic, Result};
@@ -122,11 +126,11 @@ impl ModpackKind {
                 .map(|side| override_directory(side).to_owned())
                 .to_vec(),
             Self::CurseForge => {
-                let bytes = read(&folder.join(MANIFEST_NAME))?;
+                let bytes = FolderOrZip::Folder(folder.to_owned()).read(MANIFEST_NAME)?;
                 let manifest: CurseForgeManifest =
                     serde_json::from_slice(&bytes).into_diagnostic()?;
 
-                vec![manifest.overrides.trim_end_matches('/').to_owned()]
+                vec![RelativePath::parse(&manifest.overrides)?.to_string()]
             }
             Self::Packweave => {
                 names.insert(INDEX_JSON.to_owned());
@@ -141,8 +145,9 @@ impl ModpackKind {
             }
         };
         for inside in folders {
-            let under = folder.join(&inside);
-            if inside.split('/').all(|part| part != "..") && under.is_dir() {
+            let under = path_inside(folder, &inside)
+                .map_err(FsError::wrap("could not read", folder.join(&inside)))?;
+            if under.is_dir() {
                 let files = files_found_by(WalkDir::new(under), |_| true)?;
                 names.extend(files.iter().map(|file| slashed_name(folder, file)));
             }

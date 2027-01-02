@@ -14,6 +14,7 @@ pub struct PackwizPackReader {
 }
 
 pub struct PackwizIndexReader {
+    pack_location: Location,
     location: Location,
     directory_from_pack: RelativePath,
     index: PackwizIndex,
@@ -26,6 +27,7 @@ pub struct PackwizEntry<'a> {
 
 impl PackwizPackReader {
     pub fn parse(location: Location, bytes: &[u8]) -> Result<Self, PackwizError> {
+        location.check_stays_in_its_folder()?;
         let pack = parse_toml(&location, bytes)?;
 
         Ok(Self { location, pack })
@@ -40,7 +42,7 @@ impl PackwizPackReader {
         http: &ClientWithMiddleware,
     ) -> Result<PackwizIndexReader, PackwizError> {
         let reference = &self.pack.index;
-        let location = self.location.join(&reference.file.to_string())?;
+        let location = self.location.file_beside(&reference.file.to_string())?;
         let bytes = location.read_bytes(http).await?;
 
         Checksums::new(reference.hash_format, reference.hash.clone())
@@ -49,6 +51,7 @@ impl PackwizPackReader {
         let index: PackwizIndex = parse_toml(&location, &bytes)?;
 
         Ok(PackwizIndexReader {
+            pack_location: self.location,
             location,
             directory_from_pack: reference.file.parent().unwrap_or_default(),
             index,
@@ -87,7 +90,10 @@ impl PackwizEntry<'_> {
         &self,
         http: &ClientWithMiddleware,
     ) -> Result<PackwizListedMetafile, PackwizError> {
-        let location = self.reader.location.join(&self.file.file.to_string())?;
+        let location = self
+            .reader
+            .pack_location
+            .file_beside(&self.path_from_pack().to_string())?;
         let bytes = location.read_bytes(http).await?;
 
         self.checksums()?.verify(&location, &bytes)?;

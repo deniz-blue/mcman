@@ -4,7 +4,10 @@ use std::{
 };
 
 use mcman_edit::{Entry, FileRewrite, PackDocument};
-use mcman_io::{folder_or_zip::unzip, fs::files_under};
+use mcman_io::{
+    folder_or_zip::unzip,
+    fs::{files_under, path_inside, FsError},
+};
 use mcman_model::{addons::AddonSource, lockfile::lockfile_path, manifest::PackFormat};
 use mcman_modpack::kind::ModpackKind;
 use mcman_output::TaskReporter;
@@ -194,9 +197,12 @@ async fn edited_copy(
 fn copy_of(file: &PackFile, folder: &Path) -> Result<PackFile> {
     let root = folder_of(file.path());
     let copy_files = |names: &[String]| {
-        names
-            .iter()
-            .try_for_each(|name| copy_new(&root.join(name), &folder.join(name)))
+        names.iter().try_for_each(|name| {
+            let from = path_inside(root, name)
+                .map_err(FsError::wrap("could not read", root.join(name)))?;
+
+            copy_new(&from, &folder.join(name))
+        })
     };
 
     Ok(match file {

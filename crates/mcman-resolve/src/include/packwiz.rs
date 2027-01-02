@@ -117,7 +117,11 @@ async fn unsup_toml_beside(
     ctx: &AppContext,
     pack: &Location,
 ) -> Result<Option<File>, ProviderError> {
-    let bytes = match pack.join(UNSUP_TOML)?.read_bytes(&ctx.cached_http).await {
+    let bytes = match pack
+        .file_beside(UNSUP_TOML)?
+        .read_bytes(&ctx.cached_http)
+        .await
+    {
         Ok(bytes) => bytes,
         Err(error) if error.is_not_found() => return Ok(None),
         Err(error) => return Err(error.into()),

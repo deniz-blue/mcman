@@ -189,23 +189,25 @@ fn is_as_before(source: &mut FolderOrZip, name: &str, change: &FileRewrite) -> R
 }
 
 pub async fn write_changes(changes: &[FileRewrite]) -> Result<()> {
+    let mut destinations = Vec::with_capacity(changes.len());
     for change in changes {
-        let folder = change.path.parent().unwrap_or(Path::new(""));
-        let name = change.path.file_name().unwrap_or_default();
+        let destination = canonicalize_if_exists(&change.path)
+            .await?
+            .unwrap_or_else(|| change.path.clone());
+        let folder = destination.parent().unwrap_or(Path::new(""));
+        let name = destination.file_name().unwrap_or_default();
         let mut disk = FolderOrZip::Folder(folder.to_owned());
         if !is_as_before(&mut disk, &name.to_string_lossy(), change)? {
             return Err(SaveError::ChangedOnDisk(change.path.clone()).into());
         }
+        destinations.push(destination);
     }
 
     let mut staged = Vec::new();
-    for change in changes {
+    for (change, destination) in changes.iter().zip(destinations) {
         let Some(contents) = &change.after else {
             continue;
         };
-        let destination = canonicalize_if_exists(&change.path)
-            .await?
-            .unwrap_or_else(|| change.path.clone());
         let mut file = StagedFile::create_beside(&destination).await?;
         file.write_all(&bytes_to_write(contents)?).await?;
         staged.push((file, destination));

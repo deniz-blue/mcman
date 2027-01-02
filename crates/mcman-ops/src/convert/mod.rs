@@ -6,7 +6,7 @@ use std::{
 
 use mcman_io::{
     folder_or_zip::unzip,
-    fs::{create_parent, write_atomically},
+    fs::{create_parent, path_inside, write_atomically},
     location::Location,
 };
 use mcman_model::manifest::{PackFormat, TargetType};
@@ -188,7 +188,8 @@ pub fn zip_up(folder: &Path, names: &[String], archive: &Path) -> Result<()> {
         zip.start_file(name, FileOptions::default())
             .into_diagnostic()?;
         let path = folder.join(name);
-        File::open(&path)
+        path_inside(folder, name)
+            .and_then(File::open)
             .and_then(|mut file| std::io::copy(&mut file, &mut zip))
             .into_diagnostic()
             .wrap_err_with(|| format!("could not read `{}`", path.display()))?;

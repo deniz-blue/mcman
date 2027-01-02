@@ -117,12 +117,11 @@ async fn local_pack_has_changed(
     let pack = held.input.values().flat_map(|input| &input.output);
 
     for (index, file) in pack.enumerate() {
-        let written = location.to_string();
-        let named = match index {
-            0 => written,
-            _ => beside_pack(&written, file.source()),
+        let pack_file = context.manifest.join(&location.to_string())?;
+        let found = match index {
+            0 => pack_file,
+            _ => pack_file.file_beside(&file.source().to_string())?,
         };
-        let found = context.manifest.join(&named)?;
         let (checksums, _) = context
             .this_run
             .copy_into_store(context.app, &found, None)
@@ -243,15 +242,6 @@ pub async fn read_pack_details(
             .into(),
         PackFormat::Mrpack => MrpackReader::open(Cursor::new(fetched.bytes))?.index.into(),
     })
-}
-
-pub(crate) fn beside_pack(pack: &str, file: &RelativePath) -> String {
-    match pack.rsplit_once('/') {
-        Some((folder, _)) if !folder.is_empty() => {
-            format!("{}/{file}", folder.trim_end_matches('/'))
-        }
-        _ => file.to_string(),
-    }
 }
 
 struct FetchedPack {
