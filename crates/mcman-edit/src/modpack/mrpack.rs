@@ -290,13 +290,7 @@ fn download_entry(file: &MrpackFile, found: Option<&ModrinthAddon>) -> Entry {
         Some(addon) => Listing::Addon(AddonSource::Modrinth(addon.clone())),
         None => Listing::Unnamed(AddonKind::Download),
     };
-    let item = Item::Addon(AddonItem {
-        sha512: file
-            .hashes
-            .get(ChecksumAlgorithm::Sha512)
-            .map(str::to_owned),
-        ..AddonItem::of(listing)
-    });
+    let item = Item::Addon(AddonItem::of(listing));
 
     let mut entry = Entry::new(EntryId(path.clone()), name, item);
     entry.folder = folder.to_owned();

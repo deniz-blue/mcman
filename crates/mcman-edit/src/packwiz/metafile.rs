@@ -175,20 +175,3 @@ pub fn with_release(text: &str, release: &ProjectVersion) -> Result<String, Edit
 
     Ok(with_line_endings_of(text, metafile.to_string()))
 }
-
-pub fn with_pin(text: &str) -> Result<String, EditError> {
-    let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
-
-    if !metafile.contains_key("pin") {
-        insert_after_filename(&mut metafile, "pin", true);
-    }
-
-    Ok(with_line_endings_of(text, metafile.to_string()))
-}
-
-pub fn without_pin(text: &str) -> Result<String, EditError> {
-    let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
-    metafile.remove("pin");
-
-    Ok(with_line_endings_of(text, metafile.to_string()))
-}

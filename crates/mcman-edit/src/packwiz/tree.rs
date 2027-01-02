@@ -1,4 +1,3 @@
-use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::addons::{
     curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonKind, AddonSource,
 };
@@ -104,10 +103,7 @@ fn described(id: EntryId, file_name: &str, metafile: &DocumentMut) -> Entry {
     };
     let listing = updated_from(update).map_or(Listing::Unnamed(unnamed), Listing::Addon);
     let is_pinned = metafile.get("pin").and_then(TomlItem::as_bool) == Some(true);
-    let hash_format = downloaded(metafile, "hash-format");
-    let is_sha512 = hash_format.as_deref() == Some(ChecksumAlgorithm::Sha512.name());
     let item = Item::Addon(AddonItem {
-        sha512: downloaded(metafile, "hash").filter(|_| is_sha512),
         is_pinned,
         ..AddonItem::of(listing)
     });

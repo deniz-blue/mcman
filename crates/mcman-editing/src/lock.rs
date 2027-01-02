@@ -100,8 +100,6 @@ impl LockedVersions {
                 version: version_id_of(&download).or_else(|| version_of(exact)),
                 ..written.clone()
             }));
-            let sha512 = download.checksum(ChecksumAlgorithm::Sha512);
-            addon.sha512 = sha512.map(str::to_owned);
         }
     }
 

@@ -99,7 +99,6 @@ pub enum Item {
 pub struct AddonItem {
     pub listing: Listing,
     pub locked: Option<AddonSource>,
-    pub sha512: Option<String>,
     pub listed_in: ListedIn,
     pub is_pinned: bool,
 }
@@ -109,7 +108,6 @@ impl AddonItem {
         Self {
             listing,
             locked: None,
-            sha512: None,
             listed_in: ListedIn::Pack,
             is_pinned: false,
         }

@@ -23,7 +23,6 @@ use crate::{
     },
     Actions, Addition, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents,
     FileRewrite, InsertionPoint, Item, Listing, PackDocument, PackHeader, ProjectVersion,
-    VersionChange,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -206,7 +205,6 @@ impl PackweaveDocument {
         };
         let listing = addon.map_or(Listing::Unnamed(AddonKind::Download), Listing::Addon);
         let item = Item::Addon(AddonItem {
-            sha512: source.sha512.clone(),
             is_pinned: written["pinned"].as_bool() == Some(true),
             ..AddonItem::of(listing)
         });
@@ -399,16 +397,6 @@ impl PackweaveDocument {
             Ok(())
         })
     }
-
-    fn set_pinned(&mut self, id: &EntryId, pinned: bool) -> Result<(), EditError> {
-        self.change_content(id, |content| {
-            if pinned || content.contains_key("pinned") {
-                content.insert("pinned".to_owned(), json!(pinned));
-            }
-
-            Ok(())
-        })
-    }
 }
 
 fn key_written_for<'a>(
@@ -586,14 +574,7 @@ impl PackDocument for PackweaveDocument {
                 Some(id.clone())
             }
             Edit::ChangeVersion { id, change } => {
-                match change {
-                    VersionChange::Update(version) => self.set_version(id, version)?,
-                    VersionChange::Pin(version) => {
-                        self.set_version(id, version)?;
-                        self.set_pinned(id, true)?;
-                    }
-                    VersionChange::Unpin => self.set_pinned(id, false)?,
-                }
+                self.set_version(id, change.plain_update()?)?;
                 Some(id.clone())
             }
             Edit::SetField { id, name, value } if *id == EntryId::of_the_pack() => {

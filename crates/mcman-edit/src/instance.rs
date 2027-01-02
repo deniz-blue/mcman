@@ -152,15 +152,10 @@ impl InstanceDocument {
             Some(_) => base.to_owned(),
             None => declared.clone().unwrap_or_else(|| base.to_owned()),
         };
-        let is_from_modrinth = matches!(source, Some(AddonSource::Modrinth(_)));
-        let sha512 = self.sha512_of(path).filter(|_| is_from_modrinth);
         let version = installed.and_then(|jar| jar.version.clone());
         let is_disabled = content.file_name != base;
         let item = match source {
-            Some(source) => Item::Addon(AddonItem {
-                sha512: sha512.map(str::to_owned),
-                ..AddonItem::of(Listing::Addon(source))
-            }),
+            Some(source) => Item::Addon(AddonItem::of(Listing::Addon(source))),
             None => Item::File,
         };
         let mut entry = Entry::new(EntryId(path.to_owned()), name, item);
