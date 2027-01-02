@@ -40,6 +40,12 @@ macro_rules! read_field {
     (default_argument, $reader:ident, $entry:ident) => {
         $reader.parsed_argument(&$entry).unwrap_or_default()
     };
+    (default_property, $reader:ident, $entry:ident) => {
+        $reader.parsed_property(&$entry).unwrap_or_default()
+    };
+    (required_path, $reader:ident, $entry:ident) => {
+        $crate::addons::source_path($reader.required_argument(&$entry))
+    };
     ($method:ident, $reader:ident, $entry:ident) => {
         $reader.$method(&$entry)
     };
@@ -61,6 +67,9 @@ macro_rules! write_field {
     (required_property, $node:ident, $value:expr, $entry:ident) => {
         $node.push(($entry.name, $value.as_str()))
     };
+    (required_path, $node:ident, $value:expr, $entry:ident) => {
+        $node.push($value.to_string_lossy().as_ref())
+    };
     (property, $node:ident, $value:expr, $entry:ident) => {
         mcman_kdl::push_property($node, &$entry, $value.as_deref())
     };
@@ -79,5 +88,9 @@ macro_rules! write_field {
         if $value != Default::default() {
             $node.push($value.to_string());
         }
+    };
+    (default_property, $node:ident, $value:expr, $entry:ident) => {
+        let written = ($value != Default::default()).then(|| $value.to_string());
+        mcman_kdl::push_property($node, &$entry, written)
     };
 }
