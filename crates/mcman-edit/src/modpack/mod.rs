@@ -1,4 +1,3 @@
-use kdl::KdlValue;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, Addon, AddonSource},
@@ -56,20 +55,16 @@ fn set_pack_field(
     manifest: &str,
     fields: &[PackField],
     name: &str,
-    value: Option<&KdlValue>,
+    value: Option<&str>,
 ) -> Result<(), EditError> {
     let field = fields
         .iter()
         .find(|field| field.label == name)
         .ok_or(EditError::Unsupported)?;
-    let text = match value {
-        Some(KdlValue::String(text)) if !text.is_empty() => Some(text.clone()),
-        Some(KdlValue::Integer(number)) => Some(number.to_string()),
-        _ if field.required => {
-            return Err(EditError::Invalid(format!("a pack needs a {name}")));
-        }
-        _ => None,
-    };
+    let text = value.filter(|text| !text.is_empty());
+    if text.is_none() && field.required {
+        return Err(EditError::Invalid(format!("a pack needs a {name}")));
+    }
 
     json::change(files, manifest, |value| {
         let object = json::object(value, manifest)?;

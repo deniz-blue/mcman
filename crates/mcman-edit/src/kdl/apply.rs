@@ -43,7 +43,7 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
             Some(id.clone())
         }
         Edit::SetField { id, name, value } => {
-            draft.set_field(id, name, value.clone())?;
+            draft.set_field(id, name, value.as_deref())?;
             Some(id.clone())
         }
         Edit::ChangeVersion { id, change } => {
@@ -111,7 +111,7 @@ fn add_node(
     draft: &mut ManifestDraft,
     place: &InsertionPoint,
     name: &str,
-    fields: &[(String, KdlValue)],
+    fields: &[(String, String)],
 ) -> Result<EntryId, EditError> {
     let mut line = KdlNode::new(name);
     let is_written_with_a_block = name != Include::NODE_NAME
@@ -123,7 +123,7 @@ fn add_node(
     }
     let id = draft.put_line(place, &line.to_string())?;
     for (field, value) in fields {
-        draft.set_field(&id, field, Some(value.clone()))?;
+        draft.set_field(&id, field, Some(value))?;
     }
 
     Ok(id)
@@ -191,7 +191,6 @@ fn write_version(
 ) -> Result<String, EditError> {
     let source = written_source(nodes::node(&draft.document, id)?)?;
     let property = source.version_entry().ok_or(EditError::Unsupported)?.name;
-    let version = version.map(|version| KdlValue::String(version.to_owned()));
     draft.set_field(id, property, version)?;
 
     Ok(entry_name(&source))

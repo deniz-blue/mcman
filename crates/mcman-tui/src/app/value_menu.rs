@@ -67,11 +67,8 @@ impl App {
         };
         match menu.of {
             ValueOf::Field { id, field } => {
-                let value = chosen.value.map(|value| match field.kind {
-                    FieldKind::YesOrNo => (value == "yes").into(),
-                    _ => value.into(),
-                });
                 let name = field.name;
+                let value = chosen.value;
                 self.edit(&Edit::SetField { id, name, value });
             }
             ValueOf::Side(of) => {

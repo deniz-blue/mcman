@@ -1,4 +1,3 @@
-use kdl::KdlValue;
 use mcman_edit::{Edit, Entry, EntryField, FieldKind};
 use mcman_model::addons::AddonMeta;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
@@ -137,17 +136,11 @@ impl EntryPage {
         let text = typing.input.value().trim().to_owned();
         let field = typing.field.clone();
         let is_a_number = typing.kind == FieldKind::Number;
-        let value = match (text.is_empty(), is_a_number) {
-            (true, _) => None,
-            (false, true) => match text.parse::<i128>() {
-                Ok(number) => Some(number.into()),
-                Err(_) => {
-                    ui.complain(format!("{field} is a number"));
-                    return PageRequest::Nothing;
-                }
-            },
-            (false, false) => Some(text.into()),
-        };
+        if is_a_number && !text.is_empty() && text.parse::<i128>().is_err() {
+            ui.complain(format!("{field} is a number"));
+            return PageRequest::Nothing;
+        }
+        let value = Some(text).filter(|text| !text.is_empty());
         self.typing = None;
 
         PageRequest::SetField {
@@ -234,7 +227,7 @@ impl App {
         }
     }
 
-    pub(crate) fn set_field(&mut self, entry: &Entry, name: String, value: Option<KdlValue>) {
+    pub(crate) fn set_field(&mut self, entry: &Entry, name: String, value: Option<String>) {
         self.edit(&Edit::SetField {
             id: entry.id.clone(),
             name,

@@ -602,7 +602,7 @@ impl PackDocument for PackweaveDocument {
                     MODPACK_JSON,
                     &FIELDS,
                     name,
-                    value.as_ref(),
+                    value.as_deref(),
                 )?;
                 Some(id.clone())
             }

@@ -1,4 +1,3 @@
-use kdl::KdlValue;
 use mcman_edit::{
     kdl::blank_fields, AllowedValue, Edit, Entry, EntryField, FieldKind, InsertionPoint, Item,
 };
@@ -67,12 +66,12 @@ fn folders_in_use(entries: &[Entry]) -> Vec<String> {
 }
 
 struct NewNode {
-    written: Vec<(String, KdlValue)>,
+    written: Vec<(String, String)>,
     to_type: Option<NameToType>,
 }
 
-fn text(name: &str, value: impl Into<String>) -> (String, KdlValue) {
-    (name.to_owned(), KdlValue::String(value.into()))
+fn text(name: &str, value: impl Into<String>) -> (String, String) {
+    (name.to_owned(), value.into())
 }
 
 pub(super) fn variants_of(node: &str) -> Option<(String, Vec<AllowedValue>)> {

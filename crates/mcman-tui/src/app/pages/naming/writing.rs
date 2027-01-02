@@ -65,7 +65,7 @@ impl App {
             let set = |field: &str, value: String| Edit::SetField {
                 id: id.clone(),
                 name: field.to_owned(),
-                value: Some(value.into()),
+                value: Some(value),
             };
             if self.edit(&set(&field, name.to_owned())).is_none() {
                 return;

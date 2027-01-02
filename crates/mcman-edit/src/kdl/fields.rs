@@ -2,7 +2,7 @@ use kdl::{KdlEntry, KdlNode, KdlValue};
 use mcman_kdl::{DescribedEntry, NodeDescription, Position, ValueKind};
 use mcman_model::{addons::AddonSource, platform::DOES_NOTHING_YET, value::ModelValue};
 
-use crate::{kdl::describe, AllowedValue, EntryField, FieldKind};
+use crate::{kdl::describe, AllowedValue, EditError, EntryField, FieldKind};
 
 fn text_of(value: &KdlValue) -> Option<String> {
     match value {
@@ -13,6 +13,20 @@ fn text_of(value: &KdlValue) -> Option<String> {
         KdlValue::Bool(false) => Some("no".to_owned()),
         KdlValue::Null => None,
     }
+}
+
+pub fn value_of(name: &str, text: &str, values: ValueKind) -> Result<KdlValue, EditError> {
+    let invalid = |wanted: &str| EditError::Invalid(format!("{name} is {wanted}"));
+
+    Ok(match values {
+        ValueKind::Number => KdlValue::Integer(text.parse().map_err(|_| invalid("a number"))?),
+        ValueKind::Boolean => match text {
+            "yes" => KdlValue::Bool(true),
+            "no" => KdlValue::Bool(false),
+            _ => return Err(invalid("yes or no")),
+        },
+        _ => KdlValue::String(text.to_owned()),
+    })
 }
 
 pub fn entry_of<'a>(node: &'a KdlNode, name: &str, position: Position) -> Option<&'a KdlEntry> {

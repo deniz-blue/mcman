@@ -16,20 +16,22 @@ impl ManifestDraft {
         &mut self,
         id: &EntryId,
         name: &str,
-        value: Option<KdlValue>,
+        value: Option<&str>,
     ) -> Result<(), EditError> {
         if *id == EntryId::of_the_pack() {
-            return self.set_pack_field(name, value);
+            return self.set_pack_field(name, value.map(KdlValue::from));
         }
         let chain = nodes::chain(&self.document, id)?;
         let line = chain.last().copied().ok_or(EditError::NoSuchEntry)?;
         let described = describe::of_chain(&chain)
             .map(|description| describe::entries_of(line, &description))
             .unwrap_or_default();
-        let position = described
-            .iter()
-            .find(|entry| entry.entry.name == name)
-            .map_or(Position::Property, |entry| entry.position);
+        let on_this_line = described.iter().find(|entry| entry.entry.name == name);
+        let position = on_this_line.map_or(Position::Property, |entry| entry.position);
+        let values = on_this_line.map_or(ValueKind::Text, |entry| entry.entry.values);
+        let value = value
+            .map(|text| fields::value_of(name, text, values))
+            .transpose()?;
         if fields::entry_of(line, name, position).map(KdlEntry::value) == value.as_ref() {
             return Ok(());
         }

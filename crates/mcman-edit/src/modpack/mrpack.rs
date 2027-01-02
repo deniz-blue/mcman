@@ -442,7 +442,7 @@ impl PackDocument for MrpackDocument {
                     INDEX_NAME,
                     &FIELDS,
                     name,
-                    value.as_ref(),
+                    value.as_deref(),
                 )?;
                 Some(id.clone())
             }

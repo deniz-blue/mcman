@@ -1,4 +1,3 @@
-use kdl::KdlValue;
 use mcman_edit::{EntryId, InsertionPoint};
 use mcman_editing::additions::PlannedAddons;
 use mcman_model::addons::AddonSource;
@@ -60,7 +59,7 @@ pub(crate) enum PageRequest {
     SetField {
         entry: EntryId,
         field: String,
-        value: Option<KdlValue>,
+        value: Option<String>,
     },
     OpenCommandPalette,
     OpenRow,
@@ -90,7 +89,7 @@ impl App {
     fn set_picked(&mut self, entry: &EntryId, field: String, value: Option<String>) {
         self.back();
         if let Some(entry) = self.pack.entry_by_id(entry) {
-            self.set_field(&entry, field, value.map(KdlValue::from));
+            self.set_field(&entry, field, value);
         }
     }
 

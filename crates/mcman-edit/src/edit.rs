@@ -1,4 +1,3 @@
-use kdl::KdlValue;
 use mcman_model::{
     addons::{download::DownloadAddon, Addon},
     lockfile::File,
@@ -69,7 +68,7 @@ pub enum Edit {
     AddNode {
         place: InsertionPoint,
         node: String,
-        fields: Vec<(String, KdlValue)>,
+        fields: Vec<(String, String)>,
     },
     Remove {
         id: EntryId,
@@ -89,7 +88,7 @@ pub enum Edit {
     SetField {
         id: EntryId,
         name: String,
-        value: Option<KdlValue>,
+        value: Option<String>,
     },
 }
 

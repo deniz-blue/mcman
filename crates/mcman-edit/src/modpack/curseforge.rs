@@ -302,7 +302,7 @@ impl PackDocument for CurseForgeDocument {
                     MANIFEST_NAME,
                     &FIELDS,
                     name,
-                    value.as_ref(),
+                    value.as_deref(),
                 )?;
                 Some(id.clone())
             }
